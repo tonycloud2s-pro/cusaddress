@@ -174,6 +174,8 @@ export default function App() {
         if (loadedSettings.lastPrinterId) {
           void blePrinter.tryAutoReconnect(loadedSettings.lastPrinterId);
         }
+      } catch {
+        // Proceed gracefully with empty list / default settings if storage is restricted
       } finally {
         if (mounted) setLoadingDb(false);
       }
