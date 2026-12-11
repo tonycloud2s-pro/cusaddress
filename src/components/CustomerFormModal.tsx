@@ -45,7 +45,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [phone, setPhone] = useState(initialCustomer?.phone ?? '');
   const [note, setNote] = useState(initialCustomer?.note ?? '');
   const [errors, setErrors] = useState<{ houseNumber?: string; name?: string }>({});
-  const [duplicateMatch, setDuplicateMatch] = useState<Customer | null>(null);
+  const [duplicateMatch, setDuplicateMatch] = useState<{
+    customer: Customer;
+    reasons: string[];
+  } | null>(null);
   const [pendingPrintAfter, setPendingPrintAfter] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -91,20 +94,69 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const findDuplicatePhone = (): Customer | null => {
-    const cleanPhone = normalizePhone(phone);
-    if (!cleanPhone || cleanPhone.length < 6) return null;
+  const findDuplicateRecord = useMemo(() => {
     return (
-      existingCustomers.find(
-        (c) => c.id !== initialCustomer?.id && normalizePhone(c.phone) === cleanPhone
-      ) ?? null
-    );
-  };
+      targetHouse: string,
+      targetVillage: string,
+      targetName: string,
+      targetPhone: string
+    ): { customer: Customer; reasons: string[] } | null => {
+      const qHouse = normalizeForSearch(targetHouse);
+      const qVillage = normalizeForSearch(targetVillage);
+      const qName = normalizeForSearch(targetName);
+      const qPhone = normalizePhone(targetPhone);
+
+      let bestMatch: { customer: Customer; reasons: string[] } | null = null;
+
+      for (const c of existingCustomers) {
+        if (c.id === initialCustomer?.id) continue;
+
+        const parts = extractAddressParts(c);
+        const cHouse = normalizeForSearch(parts.houseNumber);
+        const cVillage = normalizeForSearch(parts.villageName);
+        const cName = normalizeForSearch(c.name);
+        const cPhone = normalizePhone(c.phone);
+
+        const reasons: string[] = [];
+
+        // Check house number match (same village or village not specified)
+        const villageCompatible =
+          !qVillage || !cVillage || cVillage.includes(qVillage) || qVillage.includes(cVillage);
+        if (qHouse && cHouse === qHouse && villageCompatible) {
+          reasons.push(th.form.duplicateReasonHouse);
+        }
+
+        // Check phone match
+        if (qPhone.length >= 6 && cPhone === qPhone) {
+          reasons.push(th.form.duplicateReasonPhone);
+        }
+
+        // Check exact customer name match
+        if (qName && cName === qName) {
+          reasons.push(th.form.duplicateReasonName);
+        }
+
+        if (reasons.length > 0) {
+          if (!bestMatch || reasons.length > bestMatch.reasons.length) {
+            bestMatch = { customer: c, reasons };
+          }
+        }
+      }
+
+      return bestMatch;
+    };
+  }, [existingCustomers, initialCustomer?.id]);
+
+  // Live duplicate preview while typing
+  const liveDuplicate = useMemo(
+    () => findDuplicateRecord(houseNumber, villageName, name, phone),
+    [findDuplicateRecord, houseNumber, villageName, name, phone]
+  );
 
   const handleSubmit = async (printAfterSave: boolean) => {
     if (!validate()) return;
 
-    const dup = findDuplicatePhone();
+    const dup = findDuplicateRecord(houseNumber, villageName, name, phone);
     if (dup) {
       setPendingPrintAfter(printAfterSave);
       setDuplicateMatch(dup);
@@ -365,6 +417,29 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           />
         </div>
 
+        {/* Inline duplicate warning if already saved */}
+        {liveDuplicate && (
+          <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200 leading-snug">
+                {th.form.duplicateInlineNotice(
+                  liveDuplicate.reasons,
+                  liveDuplicate.customer.name,
+                  extractAddressParts(liveDuplicate.customer).houseNumber
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickFromIndex(liveDuplicate.customer)}
+              className="min-h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {th.form.editExistingBtn}
+            </button>
+          </div>
+        )}
+
         <div className="pt-3 flex flex-col sm:flex-row gap-3">
           <button
             type="submit"
@@ -398,7 +473,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         </div>
       </form>
 
-      {/* Duplicate phone confirmation modal */}
+      {/* Duplicate record confirmation modal */}
       {duplicateMatch && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-6 surface-3d border border-stone-200 dark:border-stone-800">
@@ -408,12 +483,14 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               </div>
               <div>
                 <h3 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
-                  {th.form.duplicatePhoneTitle}
+                  {th.form.duplicateTitle}
                 </h3>
                 <p className="mt-1.5 text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                  {th.form.duplicatePhoneDesc(
-                    duplicateMatch.name,
-                    duplicateMatch.address.replace(/\n/g, ' ')
+                  {th.form.duplicateDesc(
+                    duplicateMatch.reasons,
+                    duplicateMatch.customer.name,
+                    duplicateMatch.customer.address.replace(/\n/g, ' '),
+                    duplicateMatch.customer.phone
                   )}
                 </p>
               </div>
@@ -422,16 +499,20 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             <div className="mt-5 flex flex-col gap-2.5">
               <button
                 type="button"
-                onClick={handleConfirmDuplicate}
+                onClick={() => {
+                  const existing = duplicateMatch.customer;
+                  setDuplicateMatch(null);
+                  handlePickFromIndex(existing);
+                }}
                 className="btn-3d-primary w-full min-h-[48px] rounded-2xl text-white font-bold text-base cursor-pointer"
               >
-                {th.form.confirmSaveDuplicate}
+                {th.form.editExistingBtn}
               </button>
               {onSelectExisting && (
                 <button
                   type="button"
                   onClick={() => {
-                    const existing = duplicateMatch;
+                    const existing = duplicateMatch.customer;
                     setDuplicateMatch(null);
                     onSelectExisting(existing);
                   }}
@@ -440,6 +521,13 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   {th.form.openExisting}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={handleConfirmDuplicate}
+                className="btn-3d-secondary w-full min-h-[46px] rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-bold text-sm cursor-pointer"
+              >
+                {th.form.confirmSaveDuplicate}
+              </button>
               <button
                 type="button"
                 onClick={() => setDuplicateMatch(null)}

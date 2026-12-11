@@ -118,9 +118,10 @@ export default function App() {
     mode: RestoreMode;
   } | null>(null);
 
-  // Backup reminder dismissal & optional recent toggle
+  // Backup reminder dismissal & optional toggles
   const [reminderDismissed, setReminderDismissed] = useState(false);
   const [showRecentQuickList, setShowRecentQuickList] = useState(false);
+  const [showAllCustomers, setShowAllCustomers] = useState(false);
 
   // Printer status & toast
   const [printerStatus, setPrinterStatus] = useState<PrinterStatusSnapshot>(blePrinter.getSnapshot());
@@ -251,6 +252,20 @@ export default function App() {
         return b.printCount - a.printCount;
       })
       .slice(0, 4);
+  }, [customers]);
+
+  // All customers sorted ascending (smallest to largest) by house number, village, then name
+  const sortedAllCustomers = useMemo(() => {
+    const collator = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
+    return [...customers].sort((a, b) => {
+      const pa = extractAddressParts(a);
+      const pb = extractAddressParts(b);
+      const houseCmp = collator.compare(pa.houseNumber, pb.houseNumber);
+      if (houseCmp !== 0) return houseCmp;
+      const villageCmp = collator.compare(pa.villageName, pb.villageName);
+      if (villageCmp !== 0) return villageCmp;
+      return collator.compare(a.name, b.name);
+    });
   }, [customers]);
 
   const selectedCustomer = useMemo(
@@ -747,7 +762,7 @@ export default function App() {
                     </div>
                   ) : (
                     <>
-                      {/* Requirement 2: Do NOT list all customers on Customers page; show only searched results */}
+                      {/* Requirement 2: Do NOT list all customers by default; provide "ดูลูกค้าทั้งหมด" button */}
                       {!hasSearchQuery ? (
                         <div className="space-y-4">
                           <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 sm:p-7 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-3">
@@ -761,18 +776,93 @@ export default function App() {
                               {th.search.promptDesc(customers.length)}
                             </p>
 
-                            {frequentCustomers.length > 0 && (
-                              <div className="pt-1">
+                            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowAllCustomers((prev) => {
+                                    const next = !prev;
+                                    if (next) {
+                                      setShowRecentQuickList(false);
+                                      setVisibleLimit(PAGE_SIZE);
+                                    }
+                                    return next;
+                                  });
+                                }}
+                                className="btn-3d-secondary min-h-[46px] px-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-sm font-bold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                              >
+                                <Users className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" />
+                                <span>
+                                  {showAllCustomers
+                                    ? th.search.hideAllBtn
+                                    : th.search.showAllBtn(customers.length)}
+                                </span>
+                              </button>
+
+                              {frequentCustomers.length > 0 && (
                                 <button
                                   type="button"
-                                  onClick={() => setShowRecentQuickList((prev) => !prev)}
-                                  className="text-xs font-bold text-orange-700 dark:text-orange-400 hover:underline cursor-pointer py-1.5 px-3"
+                                  onClick={() => {
+                                    setShowRecentQuickList((prev) => {
+                                      const next = !prev;
+                                      if (next) setShowAllCustomers(false);
+                                      return next;
+                                    });
+                                  }}
+                                  className="min-h-[46px] px-3 text-xs font-bold text-orange-700 dark:text-orange-400 hover:underline cursor-pointer whitespace-nowrap"
                                 >
                                   {showRecentQuickList ? th.search.hideRecentBtn : th.search.showRecentBtn}
                                 </button>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
+
+                          {showAllCustomers && (
+                            <section className="space-y-3">
+                              <div className="flex items-center justify-between px-1">
+                                <h2 className="text-sm font-extrabold text-stone-600 dark:text-stone-300">
+                                  {th.home.allCustomersTitle} · {th.home.totalCustomers(customers.length)}
+                                </h2>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAllCustomers(false)}
+                                  className="text-xs font-bold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
+                                >
+                                  {th.search.hideAllBtn}
+                                </button>
+                              </div>
+
+                              <div className="space-y-2">
+                                {sortedAllCustomers.slice(0, visibleLimit).map((customer) => (
+                                  <CustomerCard
+                                    key={`all-${customer.id}`}
+                                    customer={customer}
+                                    compact
+                                    isSelected={customer.id === selectedCustomerId}
+                                    isPrinting={printerStatus.state === 'printing'}
+                                    onSelect={(c) => {
+                                      setSelectedCustomerId(c.id);
+                                      if (window.innerWidth < 1024) {
+                                        setMobileDetailOpen(true);
+                                      }
+                                    }}
+                                    onQuickPrint={handleQuickPrint}
+                                    onPrintWithNote={(c) => setOrderNoteTarget(c)}
+                                  />
+                                ))}
+
+                                {sortedAllCustomers.length > visibleLimit && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+                                    className="btn-3d-secondary w-full min-h-[50px] rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-sm cursor-pointer"
+                                  >
+                                    {th.search.loadMore(sortedAllCustomers.length - visibleLimit)}
+                                  </button>
+                                )}
+                              </div>
+                            </section>
+                          )}
 
                           {showRecentQuickList && frequentCustomers.length > 0 && (
                             <section className="space-y-2.5">

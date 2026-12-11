@@ -48,6 +48,8 @@ export const th = {
     promptTitle: 'ค้นหาลูกค้าเพื่อพิมพ์ใบปะหน้า',
     promptDesc: (total: number) =>
       `มีข้อมูลลูกค้าในเครื่อง ${total.toLocaleString()} ราย — พิมพ์บ้านเลขที่ ชื่อลูกค้า หรือเบอร์โทรในช่องค้นหาด้านบนเพื่อแสดงรายชื่อและสั่งพิมพ์`,
+    showAllBtn: (total: number) => `ดูลูกค้าทั้งหมด (${total.toLocaleString()})`,
+    hideAllBtn: 'ซ่อนรายชื่อทั้งหมด',
     showRecentBtn: 'ดูลูกค้าที่พิมพ์ล่าสุด',
     hideRecentBtn: 'ซ่อนรายการล่าสุด',
   },
@@ -108,10 +110,24 @@ export const th = {
     cancelBtn: 'ยกเลิก',
     nameRequired: 'กรุณากรอกชื่อลูกค้า',
     addressRequired: 'กรุณากรอกบ้านเลขที่',
+    duplicateTitle: 'พบข้อมูลนี้เคยบันทึกไว้แล้ว',
+    duplicateDesc: (
+      reasons: string[],
+      existingName: string,
+      existingAddress: string,
+      existingPhone: string
+    ) =>
+      `ข้อมูลซ้ำ (${reasons.join(' · ')}) กับ "${existingName}" · ${existingAddress}${existingPhone ? ` · โทร ${existingPhone}` : ''} ต้องการดำเนินการอย่างไร?`,
+    duplicateReasonHouse: 'บ้านเลขที่ตรงกัน',
+    duplicateReasonPhone: 'เบอร์โทรตรงกัน',
+    duplicateReasonName: 'ชื่อลูกค้าตรงกัน',
+    duplicateInlineNotice: (reasons: string[], existingName: string, existingHouse: string) =>
+      `ข้อมูลนี้เคยบันทึกไว้แล้ว (${reasons.join(', ')}) : ${existingHouse} · ${existingName}`,
+    editExistingBtn: 'เปิดแก้ไขข้อมูลเดิม',
     duplicatePhoneTitle: 'พบเบอร์โทรศัพท์ซ้ำในระบบ',
     duplicatePhoneDesc: (existingName: string, existingAddress: string) =>
       `เบอร์นี้มีอยู่แล้วในชื่อ "${existingName}" (${existingAddress}) ต้องการบันทึกซ้ำหรือไม่?`,
-    confirmSaveDuplicate: 'บันทึกเป็นรายใหม่',
+    confirmSaveDuplicate: 'ยืนยันบันทึกซ้ำเป็นรายใหม่',
     openExisting: 'ดูข้อมูลเดิม',
     savedToast: 'บันทึกข้อมูลลูกค้าเรียบร้อย',
     updatedToast: 'อัปเดตข้อมูลลูกค้าเรียบร้อย',

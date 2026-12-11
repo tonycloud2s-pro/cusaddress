@@ -1,5 +1,6 @@
 import React from 'react';
-import { MessageSquarePlus, Printer } from 'lucide-react';
+import { ChevronRight, MessageSquarePlus, Printer } from 'lucide-react';
+import { extractAddressParts } from '../db/customerDb';
 import { th } from '../i18n/th';
 import type { Customer } from '../types';
 import { formatRelativeTime } from '../utils/time';
@@ -8,13 +9,63 @@ interface CustomerCardProps {
   customer: Customer;
   isSelected?: boolean;
   isPrinting?: boolean;
+  compact?: boolean;
   onSelect: (customer: Customer) => void;
   onQuickPrint: (customer: Customer) => void;
   onPrintWithNote: (customer: Customer) => void;
 }
 
 export const CustomerCard: React.FC<CustomerCardProps> = React.memo(
-  ({ customer, isSelected = false, isPrinting = false, onSelect, onQuickPrint, onPrintWithNote }) => {
+  ({
+    customer,
+    isSelected = false,
+    isPrinting = false,
+    compact = false,
+    onSelect,
+    onQuickPrint,
+    onPrintWithNote,
+  }) => {
+    if (compact) {
+      const { houseNumber, villageName } = extractAddressParts(customer);
+      return (
+        <article
+          onClick={() => onSelect(customer)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelect(customer);
+            }
+          }}
+          className={`group rounded-2xl px-3.5 py-2.5 min-h-[48px] flex items-center justify-between gap-2.5 transition-all duration-150 cursor-pointer select-none surface-3d border ${
+            isSelected
+              ? 'bg-orange-50/90 dark:bg-orange-950/25 border-orange-400 dark:border-orange-500 ring-2 ring-orange-500/20'
+              : 'bg-white dark:bg-stone-900 border-stone-200/80 dark:border-stone-800 hover:-translate-y-0.5'
+          }`}
+        >
+          <p className="min-w-0 flex-1 truncate text-sm leading-snug">
+            <span className="font-extrabold text-orange-700 dark:text-orange-400">
+              {houseNumber}
+            </span>
+            {villageName && (
+              <>
+                <span className="text-stone-400 dark:text-stone-500 mx-1.5">·</span>
+                <span className="font-medium text-stone-600 dark:text-stone-300">
+                  {villageName}
+                </span>
+              </>
+            )}
+            <span className="text-stone-400 dark:text-stone-500 mx-1.5">·</span>
+            <span className="font-bold text-stone-900 dark:text-stone-100">
+              {customer.name}
+            </span>
+          </p>
+          <ChevronRight className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0" />
+        </article>
+      );
+    }
+
     return (
       <article
         onClick={() => onSelect(customer)}
