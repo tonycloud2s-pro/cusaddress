@@ -54,7 +54,10 @@ try {
   // Ignore synchronous SW registration issues
 }
 
-createRoot(document.getElementById('root')!).render(
+const rootEl = document.getElementById('root')!;
+rootEl.dataset.mounted = 'true';
+
+createRoot(rootEl).render(
   <RootErrorBoundary>
     <App />
   </RootErrorBoundary>
