@@ -1,0 +1,348 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  Bluetooth,
+  FileDown,
+  FileSpreadsheet,
+  Printer,
+  Share2,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { th } from '../i18n/th';
+import type { AppSettings, Customer, RestoreAnalysis, RestoreMode } from '../types';
+import { SlipPreview } from './SlipPreview';
+
+/* 1. Order Note Popup before Printing */
+interface OrderNoteModalProps {
+  customer: Customer;
+  onConfirm: (orderNote: string) => void;
+  onCancel: () => void;
+}
+
+export const OrderNoteModal: React.FC<OrderNoteModalProps> = ({
+  customer,
+  onConfirm,
+  onCancel,
+}) => {
+  const [orderNote, setOrderNote] = useState('');
+
+  const appendTag = (tag: string) => {
+    setOrderNote((prev) => {
+      const clean = prev.trim();
+      if (!clean) return tag;
+      if (clean.includes(tag)) return clean;
+      return `${clean} · ${tag}`;
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-6 surface-3d border border-stone-200 dark:border-stone-800">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+              {th.orderNoteModal.title}
+            </h3>
+            <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
+              {customer.name} · {th.orderNoteModal.subtitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+            aria-label={th.orderNoteModal.cancelBtn}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <input
+          type="text"
+          value={orderNote}
+          onChange={(e) => setOrderNote(e.target.value)}
+          placeholder={th.orderNoteModal.placeholder}
+          autoFocus
+          className="mt-4 w-full min-h-[50px] px-4 py-3 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-base text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+        />
+
+        {/* Interactive quick-fill buttons */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {th.orderNoteModal.quickTags.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => appendTag(tag)}
+              className="min-h-[38px] px-3 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-orange-100 dark:hover:bg-orange-950/50 border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer transition-colors"
+            >
+              + {tag}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => onConfirm(orderNote.trim())}
+            className="btn-3d-primary w-full min-h-[52px] rounded-2xl text-white font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Printer className="w-5 h-5 shrink-0" />
+            <span>{th.orderNoteModal.printNowBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm('')}
+            className="btn-3d-secondary w-full min-h-[46px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-bold text-sm cursor-pointer"
+          >
+            {th.orderNoteModal.printWithoutNoteBtn}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* 2. Delete Confirmation Modal */
+interface DeleteConfirmModalProps {
+  customer: Customer;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
+  customer,
+  onConfirm,
+  onCancel,
+}) => {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-6 surface-3d border border-stone-200 dark:border-stone-800">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+            <Trash2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+              {th.deleteModal.title}
+            </h3>
+            <p className="mt-1.5 text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+              {th.deleteModal.message(customer.name)}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="btn-3d-secondary flex-1 min-h-[48px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-base cursor-pointer"
+          >
+            {th.deleteModal.cancelBtn}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="flex-1 min-h-[48px] rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-base shadow-[0_4px_0_0_#991b1b] active:translate-y-0.5 cursor-pointer"
+          >
+            {th.deleteModal.confirmBtn}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* 3. Print Fallback Modal (Unsupported BLE / Connection Failed / Not Connected) */
+interface PrintFallbackModalProps {
+  customer: Customer;
+  settings: AppSettings;
+  orderNote?: string;
+  reasonType: 'unsupported' | 'not_connected' | 'ble_error';
+  detailMessage?: string;
+  onRetryBluetooth: () => void;
+  onSystemPrint: () => void;
+  onShareImage: () => void;
+  onClose: () => void;
+}
+
+export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
+  customer,
+  settings,
+  orderNote,
+  reasonType,
+  detailMessage,
+  onRetryBluetooth,
+  onSystemPrint,
+  onShareImage,
+  onClose,
+}) => {
+  const reasonText =
+    reasonType === 'unsupported'
+      ? th.printFlow.unsupportedReason
+      : reasonType === 'not_connected'
+        ? th.printFlow.noPrinterReason
+        : th.printFlow.bleErrorReason;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-stone-900 p-6 surface-3d border border-stone-200 dark:border-stone-800 my-auto max-h-[92vh] overflow-y-auto">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                {th.printFlow.fallbackTitle}
+              </h3>
+              <p className="mt-1 text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+                {reasonText}
+              </p>
+              {detailMessage && (
+                <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                  ({detailMessage})
+                </p>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer shrink-0"
+            aria-label={th.printFlow.closeBtn}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="mt-4">
+          <SlipPreview customer={customer} settings={settings} orderNote={orderNote} compact />
+        </div>
+
+        <div className="mt-5 flex flex-col gap-2.5">
+          {reasonType !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={onRetryBluetooth}
+              className="btn-3d-primary w-full min-h-[50px] rounded-2xl text-white font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Bluetooth className="w-5 h-5 shrink-0" />
+              <span>{th.printFlow.retryConnectBtn}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onShareImage}
+            className="btn-3d-secondary w-full min-h-[50px] rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-200 font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Share2 className="w-5 h-5 shrink-0" />
+            <span>{th.printFlow.shareImageBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onSystemPrint}
+            className="btn-3d-secondary w-full min-h-[48px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <FileDown className="w-5 h-5 shrink-0" />
+            <span>{th.printFlow.systemPrintBtn}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* 4. Restore Confirmation Modal */
+interface RestoreConfirmModalProps {
+  filename: string;
+  mode: RestoreMode;
+  analysis: RestoreAnalysis;
+  onModeChange: (mode: RestoreMode) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
+  filename,
+  mode,
+  analysis,
+  onModeChange,
+  onConfirm,
+  onCancel,
+}) => {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-6 surface-3d border border-stone-200 dark:border-stone-800">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+            <FileSpreadsheet className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+              {th.settings.restoreModalTitle}
+            </h3>
+            <p className="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">{filename}</p>
+          </div>
+        </div>
+
+        <p className="mt-4 text-sm font-semibold text-stone-800 dark:text-stone-200 bg-stone-100 dark:bg-stone-800/70 rounded-2xl p-3.5 leading-relaxed tabular-nums">
+          {th.settings.restoreSummary(
+            analysis.totalInFile,
+            analysis.addedCount,
+            analysis.updatedCount,
+            analysis.skippedCount
+          )}
+        </p>
+
+        <div className="mt-4 space-y-2.5">
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-stone-200 dark:border-stone-700 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50">
+            <input
+              type="radio"
+              name="restore-mode"
+              checked={mode === 'merge'}
+              onChange={() => onModeChange('merge')}
+              className="mt-1 accent-orange-600 w-4 h-4"
+            />
+            <span className="text-sm font-semibold text-stone-800 dark:text-stone-200">
+              {th.settings.restoreModeMerge}
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-stone-200 dark:border-stone-700 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50">
+            <input
+              type="radio"
+              name="restore-mode"
+              checked={mode === 'replace'}
+              onChange={() => onModeChange('replace')}
+              className="mt-1 accent-red-600 w-4 h-4"
+            />
+            <span className="text-sm font-semibold text-red-700 dark:text-red-300">
+              {th.settings.restoreModeReplace}
+            </span>
+          </label>
+        </div>
+
+        <div className="mt-6 flex gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="btn-3d-secondary flex-1 min-h-[48px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-base cursor-pointer"
+          >
+            {th.form.cancelBtn}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="btn-3d-primary flex-1 min-h-[48px] rounded-2xl text-white font-bold text-base cursor-pointer"
+          >
+            {th.settings.restoreConfirmBtn}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

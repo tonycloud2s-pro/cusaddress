@@ -1,0 +1,307 @@
+import type { AppSettings, PrintSlipOptions } from '../types';
+
+const FONT_STACK = `'Noto Sans Thai', 'Sarabun', 'Sukhumvit Set', 'Thonburi', sans-serif`;
+
+/**
+ * Wait briefly for web fonts so canvas text renders with Noto Sans Thai.
+ * Never blocks indefinitely when offline.
+ */
+async function waitForFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  try {
+    await Promise.race([
+      document.fonts.ready,
+      new Promise<void>((resolve) => setTimeout(resolve, 600)),
+    ]);
+  } catch {
+    // Proceed with fallback system Thai fonts
+  }
+}
+
+/**
+ * Segment text into word-like tokens using Thai Intl.Segmenter when available,
+ * so Thai addresses wrap between words instead of cutting mid-syllable.
+ */
+function segmentText(text: string): string[] {
+  const IntlAny = Intl as unknown as {
+    Segmenter?: new (
+      locale: string,
+      options: { granularity: 'word' | 'grapheme' }
+    ) => { segment: (input: string) => Iterable<{ segment: string }> };
+  };
+
+  if (typeof IntlAny.Segmenter === 'function') {
+    const segmenter = new IntlAny.Segmenter('th', { granularity: 'word' });
+    return Array.from(segmenter.segment(text), (s) => s.segment);
+  }
+
+  return text.split(/(\s+)/).filter(Boolean);
+}
+
+/**
+ * Wrap multi-line text onto lines that fit within maxWidth without truncating.
+ */
+function wrapParagraphs(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const paragraphs = text.replace(/\r\n/g, '\n').split('\n');
+  const lines: string[] = [];
+
+  for (const paragraph of paragraphs) {
+    const trimmed = paragraph.trimEnd();
+    if (!trimmed) {
+      lines.push('');
+      continue;
+    }
+
+    const tokens = segmentText(trimmed);
+    let currentLine = '';
+
+    for (const token of tokens) {
+      const candidate = currentLine + token;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        currentLine = candidate;
+        continue;
+      }
+
+      if (currentLine.trim().length > 0) {
+        lines.push(currentLine.trimEnd());
+        currentLine = token.trimStart();
+      } else {
+        currentLine = token;
+      }
+
+      // If a single long token (e.g. house number / phone / URL) exceeds maxWidth,
+      // split gracefully by character so nothing ever overflows or gets truncated.
+      if (ctx.measureText(currentLine).width > maxWidth) {
+        let charLine = '';
+        for (const ch of Array.from(currentLine)) {
+          if (ctx.measureText(charLine + ch).width > maxWidth && charLine.length > 0) {
+            lines.push(charLine);
+            charLine = ch;
+          } else {
+            charLine += ch;
+          }
+        }
+        currentLine = charLine;
+      }
+    }
+
+    if (currentLine.length > 0) {
+      lines.push(currentLine.trimEnd());
+    }
+  }
+
+  return lines;
+}
+
+interface DrawCommand {
+  height: number;
+  draw: (ctx: CanvasRenderingContext2D, y: number) => void;
+}
+
+/**
+ * Render a high-contrast black-on-white thermal delivery slip onto an HTMLCanvasElement.
+ * Width is 384px (58mm) or 576px (80mm).
+ */
+export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLCanvasElement> {
+  await waitForFonts();
+
+  const { customer, settings, orderNote } = options;
+  const width = settings.paperWidth === 80 ? 576 : 384;
+  const widthFactor = width === 576 ? 1.24 : 1.0;
+  const scale = Math.max(0.75, Math.min(1.45, settings.fontScale || 1.0)) * widthFactor;
+
+  const paddingX = width === 576 ? 20 : 12;
+  const contentWidth = width - paddingX * 2;
+
+  // Offscreen measurement context
+  const measureCanvas = document.createElement('canvas');
+  measureCanvas.width = width;
+  measureCanvas.height = 100;
+  const mCtx = measureCanvas.getContext('2d');
+  if (!mCtx) {
+    throw new Error('Cannot initialize 2D canvas context');
+  }
+
+  const commands: DrawCommand[] = [];
+  let totalHeight = 14;
+
+  const pushSpacer = (h: number) => {
+    commands.push({ height: h, draw: () => {} });
+    totalHeight += h;
+  };
+
+  const pushLine = (thickness: number, dashed = false) => {
+    const h = thickness + 16;
+    commands.push({
+      height: h,
+      draw: (ctx, y) => {
+        ctx.save();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = thickness;
+        if (dashed) {
+          ctx.setLineDash([8, 6]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(paddingX, y + h / 2);
+        ctx.lineTo(width - paddingX, y + h / 2);
+        ctx.stroke();
+        ctx.restore();
+      },
+    });
+    totalHeight += h;
+  };
+
+  const pushTextBlock = (
+    text: string,
+    fontSize: number,
+    fontWeight: number,
+    lineHeightRatio: number,
+    align: 'left' | 'center' = 'left'
+  ) => {
+    const font = `${fontWeight} ${Math.round(fontSize)}px ${FONT_STACK}`;
+    mCtx.font = font;
+    const lines = wrapParagraphs(mCtx, text, contentWidth);
+    const lineHeight = Math.round(fontSize * lineHeightRatio);
+    const blockHeight = Math.max(lineHeight, lines.length * lineHeight);
+
+    commands.push({
+      height: blockHeight,
+      draw: (ctx, y) => {
+        ctx.save();
+        ctx.fillStyle = '#000000';
+        ctx.font = font;
+        ctx.textBaseline = 'top';
+        ctx.textAlign = align;
+        const drawX = align === 'center' ? width / 2 : paddingX;
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, drawX, y + idx * lineHeight + 2);
+        });
+        ctx.restore();
+      },
+    });
+
+    totalHeight += blockHeight;
+  };
+
+  // 1. Optional Shop Header
+  const shopName = settings.shopName.trim();
+  if (shopName) {
+    pushTextBlock(shopName, 26 * scale, 700, 1.3, 'center');
+    pushLine(2, false);
+  }
+
+  // 2. Customer Name (Extra Large, Bold: ~48-56px base)
+  pushTextBlock(customer.name, 46 * scale, 800, 1.24, 'left');
+  pushSpacer(10);
+
+  // 3. Delivery Address (Largest text on slip: ~56-72px base, Bold, multi-line)
+  pushTextBlock(customer.address, 56 * scale, 800, 1.22, 'left');
+
+  // 4. Phone Number (Large: ~40px base)
+  if (settings.printPhone && customer.phone.trim()) {
+    pushSpacer(12);
+    pushTextBlock(`โทร: ${customer.phone.trim()}`, 38 * scale, 700, 1.25, 'left');
+  }
+
+  // 5. Customer Permanent Note inside a bold bordered box (~36px base)
+  if (settings.printNote && customer.note.trim()) {
+    pushSpacer(14);
+    const noteFontSize = Math.round(33 * scale);
+    const noteFont = `700 ${noteFontSize}px ${FONT_STACK}`;
+    const boxPaddingX = 14;
+    const boxPaddingY = 12;
+    mCtx.font = noteFont;
+    const noteLines = wrapParagraphs(mCtx, `หมายเหตุ: ${customer.note.trim()}`, contentWidth - boxPaddingX * 2);
+    const noteLineH = Math.round(noteFontSize * 1.28);
+    const boxHeight = noteLines.length * noteLineH + boxPaddingY * 2;
+
+    commands.push({
+      height: boxHeight,
+      draw: (ctx, y) => {
+        ctx.save();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(paddingX + 1.5, y + 1.5, contentWidth - 3, boxHeight - 3);
+        ctx.fillStyle = '#000000';
+        ctx.font = noteFont;
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
+        noteLines.forEach((line, idx) => {
+          ctx.fillText(line, paddingX + boxPaddingX, y + boxPaddingY + idx * noteLineH);
+        });
+        ctx.restore();
+      },
+    });
+
+    totalHeight += boxHeight;
+  }
+
+  // 6. Optional Order Note at bottom with thin separator line
+  const cleanOrderNote = orderNote?.trim() ?? '';
+  if (cleanOrderNote) {
+    pushSpacer(10);
+    pushLine(2, true);
+    pushTextBlock(`ออเดอร์: ${cleanOrderNote}`, 35 * scale, 700, 1.28, 'left');
+  }
+
+  // Bottom margin before paper feed/cut
+  totalHeight += 28;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = Math.ceil(totalHeight);
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Cannot initialize output 2D canvas context');
+  }
+
+  // Pure white background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  let cursorY = 14;
+  for (const cmd of commands) {
+    cmd.draw(ctx, cursorY);
+    cursorY += cmd.height;
+  }
+
+  return canvas;
+}
+
+/**
+ * Render a sample test slip for verifying paper width and printer alignment.
+ */
+export async function renderTestSlipCanvas(settings: AppSettings): Promise<HTMLCanvasElement> {
+  return renderSlipCanvas({
+    customer: {
+      id: 'test-print',
+      name: 'ทดสอบเครื่องพิมพ์ (Test)',
+      address: '99/123 ซอย 5 เฟส 1\nบ้านตัวอย่าง ภาษาไทยชัดเจน',
+      phone: '081-234-5678',
+      note: 'วางหน้าประตูได้เลย',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      printCount: 1,
+      lastPrintedAt: Date.now(),
+    },
+    settings,
+    orderNote: '2 กล่อง · จ่ายเงินแล้ว',
+  });
+}
+
+export function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('Failed to export slip canvas to PNG'));
+      }
+    }, 'image/png');
+  });
+}

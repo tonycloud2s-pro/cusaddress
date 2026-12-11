@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="55%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="256" y1="96" x2="256" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Printer base -->
+  <rect x="92" y="216" width="328" height="176" rx="32" fill="#292524"/>
+  <rect x="92" y="216" width="328" height="148" rx="32" fill="#44403c"/>
+  <!-- Paper slot -->
+  <rect x="132" y="196" width="248" height="36" rx="10" fill="#1c1917"/>
+  <!-- Receipt slip emerging -->
+  <path d="M156 96 C156 84 166 76 178 76 H334 C346 76 356 84 356 96 V222 H156 V96 Z" fill="url(#paper)"/>
+  <!-- House pin on receipt -->
+  <path d="M256 106 L212 142 H226 V186 H286 V142 H300 L256 106 Z" fill="#ea580c"/>
+  <rect x="244" y="156" width="24" height="30" rx="4" fill="#ffffff"/>
+  <!-- Lines on slip -->
+  <rect x="184" y="200" width="144" height="10" rx="5" fill="#d6d3d1"/>
+  <!-- Printer front indicator & output -->
+  <circle cx="364" cy="264" r="12" fill="#22c55e"/>
+  <rect x="148" y="314" width="216" height="24" rx="12" fill="#1c1917"/>
+  <!-- Emerging bottom slip tab -->
+  <path d="M168 326 H344 V420 L322 406 L300 420 L278 406 L256 420 L234 406 L212 420 L190 406 L168 420 V326 Z" fill="#ffffff"/>
+  <rect x="196" y="348" width="120" height="14" rx="7" fill="#292524"/>
+  <rect x="196" y="374" width="84" height="12" rx="6" fill="#a8a29e"/>
+</svg>

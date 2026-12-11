@@ -1,0 +1,1054 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Bluetooth,
+  BluetoothConnected,
+  CheckCircle2,
+  Flame,
+  Loader2,
+  Plus,
+  Search,
+  Settings as SettingsIcon,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { CustomerCard } from './components/CustomerCard';
+import { CustomerDetailPanel } from './components/CustomerDetailPanel';
+import { CustomerFormModal } from './components/CustomerFormModal';
+import {
+  DeleteConfirmModal,
+  OrderNoteModal,
+  PrintFallbackModal,
+  RestoreConfirmModal,
+} from './components/Modals';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { SettingsScreen } from './components/SettingsScreen';
+import { ThermalPrintSheet } from './components/ThermalPrintSheet';
+import {
+  addCustomer,
+  createSampleCustomers,
+  deleteCustomer,
+  extractAddressParts,
+  getAllCustomers,
+  getSettings,
+  importCustomersBatch,
+  isStoragePersisted,
+  normalizeForSearch,
+  normalizePhone,
+  recordCustomerPrint,
+  requestPersistentStorage,
+  saveSettings,
+  updateCustomer,
+} from './db/customerDb';
+import { th } from './i18n/th';
+import { blePrinter, PrinterError, type PrinterStatusSnapshot } from './printer/blePrinter';
+import { canvasToEscPosRaster } from './printer/escPos';
+import {
+  canvasToPngBlob,
+  renderSlipCanvas,
+  renderTestSlipCanvas,
+} from './printer/slipRenderer';
+import {
+  DEFAULT_SETTINGS,
+  type AppSettings,
+  type Customer,
+  type CustomerInput,
+  type RestoreMode,
+} from './types';
+import {
+  analyzeRestore,
+  exportCustomersCsv,
+  exportCustomersJson,
+  parseBackupFile,
+  shareOrDownloadFile,
+  type ParsedBackupResult,
+} from './utils/backup';
+import { isBackupOverdue } from './utils/time';
+
+type ActiveTab = 'customers' | 'add' | 'settings';
+
+interface ToastState {
+  id: number;
+  message: string;
+  tone: 'success' | 'error' | 'info';
+}
+
+interface PendingPrintJob {
+  customer: Customer;
+  orderNote: string;
+  isTest?: boolean;
+}
+
+interface FallbackModalState {
+  job: PendingPrintJob;
+  reasonType: 'unsupported' | 'not_connected' | 'ble_error';
+  detailMessage?: string;
+}
+
+const PAGE_SIZE = 50;
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('customers');
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [loadingDb, setLoadingDb] = useState(true);
+  const [storagePersisted, setStoragePersisted] = useState(false);
+
+  // Search & pagination
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+
+  // Selection & mobile detail sheet
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+
+  // Modals
+  const [orderNoteTarget, setOrderNoteTarget] = useState<Customer | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [fallbackState, setFallbackState] = useState<FallbackModalState | null>(null);
+  const [systemPrintJob, setSystemPrintJob] = useState<PendingPrintJob | null>(null);
+
+  // Restore flow
+  const [restoreDraft, setRestoreDraft] = useState<{
+    filename: string;
+    parsed: ParsedBackupResult;
+    mode: RestoreMode;
+  } | null>(null);
+
+  // Backup reminder dismissal & optional recent toggle
+  const [reminderDismissed, setReminderDismissed] = useState(false);
+  const [showRecentQuickList, setShowRecentQuickList] = useState(false);
+
+  // Printer status & toast
+  const [printerStatus, setPrinterStatus] = useState<PrinterStatusSnapshot>(blePrinter.getSnapshot());
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const showToast = useCallback((message: string, tone: ToastState['tone'] = 'success') => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const id = Date.now();
+    setToast({ id, message, tone });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 3200);
+  }, []);
+
+  // Sync theme class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [settings.theme]);
+
+  // Subscribe to BLE printer status
+  useEffect(() => {
+    return blePrinter.subscribe(setPrinterStatus);
+  }, []);
+
+  // Initial IndexedDB load + persistent storage request + silent BLE auto-reconnect
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const [loadedCustomers, loadedSettings, persisted] = await Promise.all([
+          getAllCustomers(),
+          getSettings(),
+          requestPersistentStorage(),
+        ]);
+
+        if (!mounted) return;
+        setCustomers(loadedCustomers);
+        setSettings(loadedSettings);
+        setStoragePersisted(persisted || (await isStoragePersisted()));
+
+        if (loadedSettings.lastPrinterId) {
+          void blePrinter.tryAutoReconnect(loadedSettings.lastPrinterId);
+        }
+      } finally {
+        if (mounted) setLoadingDb(false);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Debounce search query (90ms for instant feel without lag on 5000+ rows)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setVisibleLimit(PAGE_SIZE);
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  // Precompute normalized search strings (with houseNumber prioritized) for thousands of customers
+  const searchableCustomers = useMemo(() => {
+    return customers.map((c) => {
+      const parts = extractAddressParts(c);
+      return {
+        customer: c,
+        normHouse: normalizeForSearch(parts.houseNumber),
+        normVillage: normalizeForSearch(parts.villageName),
+        normName: normalizeForSearch(c.name),
+        normAddress: normalizeForSearch(c.address),
+        normPhone: normalizePhone(c.phone),
+        normNote: normalizeForSearch(c.note),
+      };
+    });
+  }, [customers]);
+
+  const hasSearchQuery = normalizeForSearch(debouncedSearch).length > 0;
+
+  const filteredCustomers = useMemo(() => {
+    const q = normalizeForSearch(debouncedSearch);
+    if (!q) return [];
+    const qPhone = normalizePhone(debouncedSearch);
+
+    const housePrefixMatches: Customer[] = [];
+    const otherMatches: Customer[] = [];
+
+    for (const entry of searchableCustomers) {
+      if (entry.normHouse.startsWith(q)) {
+        housePrefixMatches.push(entry.customer);
+      } else if (
+        entry.normHouse.includes(q) ||
+        entry.normVillage.includes(q) ||
+        entry.normName.includes(q) ||
+        entry.normAddress.includes(q) ||
+        entry.normNote.includes(q) ||
+        (qPhone && entry.normPhone.includes(qPhone))
+      ) {
+        otherMatches.push(entry.customer);
+      }
+    }
+    return [...housePrefixMatches, ...otherMatches];
+  }, [searchableCustomers, debouncedSearch]);
+
+  const visibleCustomers = useMemo(
+    () => filteredCustomers.slice(0, visibleLimit),
+    [filteredCustomers, visibleLimit]
+  );
+
+  // Frequent / Recently printed quick-access customers (top 4)
+  const frequentCustomers = useMemo(() => {
+    return [...customers]
+      .filter((c) => c.printCount > 0 || c.lastPrintedAt !== null)
+      .sort((a, b) => {
+        const timeA = a.lastPrintedAt ?? 0;
+        const timeB = b.lastPrintedAt ?? 0;
+        if (timeB !== timeA) return timeB - timeA;
+        return b.printCount - a.printCount;
+      })
+      .slice(0, 4);
+  }, [customers]);
+
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c.id === selectedCustomerId) ?? null,
+    [customers, selectedCustomerId]
+  );
+
+  const handleUpdateSettings = useCallback(async (partial: Partial<AppSettings>) => {
+    const next = await saveSettings(partial);
+    setSettings(next);
+  }, []);
+
+  const handleConnectPrinter = useCallback(async (): Promise<boolean> => {
+    try {
+      const device = await blePrinter.connect();
+      await handleUpdateSettings({
+        lastPrinterId: device.id,
+        lastPrinterName: device.name,
+      });
+      showToast(`${th.printerStatus.connected} (${device.name})`, 'success');
+      return true;
+    } catch (err) {
+      if (err instanceof PrinterError && err.code === 'CANCELLED') {
+        return false;
+      }
+      if (err instanceof PrinterError && err.code === 'UNSUPPORTED') {
+        showToast(th.printerStatus.unsupported, 'error');
+        return false;
+      }
+      showToast(th.printFlow.bleErrorReason, 'error');
+      return false;
+    }
+  }, [handleUpdateSettings, showToast]);
+
+  const executePrintJob = useCallback(
+    async (job: PendingPrintJob) => {
+      if (!blePrinter.isBluetoothSupported()) {
+        setFallbackState({ job, reasonType: 'unsupported' });
+        return;
+      }
+
+      if (!blePrinter.isConnected()) {
+        setFallbackState({ job, reasonType: 'not_connected' });
+        return;
+      }
+
+      try {
+        const canvas = job.isTest
+          ? await renderTestSlipCanvas(settings)
+          : await renderSlipCanvas({
+              customer: job.customer,
+              settings,
+              orderNote: job.orderNote,
+            });
+
+        const bytes = canvasToEscPosRaster(canvas, {
+          autoCut: settings.autoCut,
+          feedLines: 4,
+        });
+
+        await blePrinter.sendBytes(bytes);
+
+        if (!job.isTest) {
+          const updated = await recordCustomerPrint(job.customer.id);
+          if (updated) {
+            setCustomers((prev) =>
+              prev.map((c) => (c.id === updated.id ? updated : c))
+            );
+          }
+          showToast(th.printFlow.successToast(job.customer.name), 'success');
+        } else {
+          showToast(th.printFlow.testSuccessToast, 'success');
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : undefined;
+        setFallbackState({
+          job,
+          reasonType: err instanceof PrinterError && err.code === 'UNSUPPORTED' ? 'unsupported' : 'ble_error',
+          detailMessage: msg,
+        });
+      }
+    },
+    [settings, showToast]
+  );
+
+  const handleQuickPrint = useCallback(
+    (customer: Customer) => {
+      void executePrintJob({ customer, orderNote: '' });
+    },
+    [executePrintJob]
+  );
+
+  const handleTestPrint = useCallback(() => {
+    const testCustomer: Customer = {
+      id: 'test-print',
+      name: 'ทดสอบเครื่องพิมพ์ (Test)',
+      address: '99/123 ซอย 5 เฟส 1\nบ้านตัวอย่าง ภาษาไทยชัดเจน',
+      phone: '081-234-5678',
+      note: 'วางหน้าประตูได้เลย',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      printCount: 1,
+      lastPrintedAt: Date.now(),
+    };
+    void executePrintJob({
+      customer: testCustomer,
+      orderNote: '2 กล่อง · จ่ายเงินแล้ว',
+      isTest: true,
+    });
+  }, [executePrintJob]);
+
+  const handleRetryFromFallback = useCallback(async () => {
+    if (!fallbackState) return;
+    const job = fallbackState.job;
+    const ok = await handleConnectPrinter();
+    if (ok) {
+      setFallbackState(null);
+      await executePrintJob(job);
+    }
+  }, [fallbackState, handleConnectPrinter, executePrintJob]);
+
+  const handleSystemPrintFallback = useCallback(async () => {
+    if (!fallbackState) return;
+    const job = fallbackState.job;
+    setSystemPrintJob(job);
+
+    if (!job.isTest) {
+      const updated = await recordCustomerPrint(job.customer.id);
+      if (updated) {
+        setCustomers((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      }
+    }
+
+    setTimeout(() => {
+      window.print();
+    }, 120);
+  }, [fallbackState]);
+
+  const handleShareImageFallback = useCallback(async () => {
+    if (!fallbackState) return;
+    const job = fallbackState.job;
+    const canvas = job.isTest
+      ? await renderTestSlipCanvas(settings)
+      : await renderSlipCanvas({
+          customer: job.customer,
+          settings,
+          orderNote: job.orderNote,
+        });
+    const blob = await canvasToPngBlob(canvas);
+    const safeName = job.customer.name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 32) || 'slip';
+    await shareOrDownloadFile(blob, `address-${safeName}.png`, job.customer.name);
+    showToast(th.printFlow.imageSavedToast, 'success');
+  }, [fallbackState, settings, showToast]);
+
+  const handleSaveCustomer = useCallback(
+    async (input: CustomerInput, printAfterSave: boolean) => {
+      if (editingCustomer) {
+        const updated = await updateCustomer(editingCustomer.id, input);
+        if (updated) {
+          setCustomers((prev) =>
+            prev.map((c) => (c.id === updated.id ? updated : c))
+          );
+          setSelectedCustomerId(updated.id);
+          showToast(th.form.updatedToast, 'success');
+        }
+        setEditingCustomer(null);
+        setActiveTab('customers');
+      } else {
+        const created = await addCustomer(input);
+        setCustomers((prev) => [created, ...prev]);
+        setSelectedCustomerId(created.id);
+        const query = created.houseNumber || created.name;
+        setSearchInput(query);
+        setDebouncedSearch(query);
+        showToast(th.form.savedToast, 'success');
+        setActiveTab('customers');
+        if (printAfterSave) {
+          void executePrintJob({ customer: created, orderNote: '' });
+        }
+      }
+    },
+    [editingCustomer, executePrintJob, showToast]
+  );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    const targetId = deleteTarget.id;
+    await deleteCustomer(targetId);
+    setCustomers((prev) => {
+      const next = prev.filter((c) => c.id !== targetId);
+      if (selectedCustomerId === targetId) {
+        setSelectedCustomerId(null);
+        setMobileDetailOpen(false);
+      }
+      return next;
+    });
+    setDeleteTarget(null);
+    showToast(th.deleteModal.deletedToast, 'info');
+  }, [deleteTarget, selectedCustomerId, showToast]);
+
+  const handleLoadSamples = useCallback(async () => {
+    const samples = createSampleCustomers();
+    const merged = await importCustomersBatch(samples, 'merge');
+    setCustomers(merged);
+    showToast(th.emptyState.sampleLoadedToast, 'success');
+  }, [showToast]);
+
+  const handleExportJson = useCallback(async () => {
+    await exportCustomersJson(customers);
+    await handleUpdateSettings({ lastBackupAt: Date.now() });
+    showToast('ส่งออกไฟล์สำรองข้อมูล (.JSON) แล้ว', 'success');
+  }, [customers, handleUpdateSettings, showToast]);
+
+  const handleExportCsv = useCallback(async () => {
+    await exportCustomersCsv(customers);
+    await handleUpdateSettings({ lastBackupAt: Date.now() });
+    showToast('ส่งออกไฟล์ Excel (.CSV) แล้ว', 'success');
+  }, [customers, handleUpdateSettings, showToast]);
+
+  const handleSelectImportFile = useCallback(
+    async (file: File) => {
+      try {
+        const parsed = await parseBackupFile(file);
+        if (parsed.customers.length === 0) {
+          showToast(th.settings.restoreInvalidFile, 'error');
+          return;
+        }
+        setRestoreDraft({
+          filename: file.name,
+          parsed,
+          mode: 'merge',
+        });
+      } catch {
+        showToast(th.settings.restoreInvalidFile, 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const restoreAnalysis = useMemo(() => {
+    if (!restoreDraft) return null;
+    return analyzeRestore(customers, restoreDraft.parsed, restoreDraft.mode);
+  }, [restoreDraft, customers]);
+
+  const handleConfirmRestore = useCallback(async () => {
+    if (!restoreDraft || !restoreAnalysis) return;
+    const nextList = await importCustomersBatch(restoreAnalysis.validCustomers, restoreDraft.mode);
+    setCustomers(nextList);
+    setSelectedCustomerId(null);
+    const count = restoreAnalysis.validCustomers.length;
+    setRestoreDraft(null);
+    setActiveTab('customers');
+    showToast(th.settings.restoreSuccessToast(count), 'success');
+  }, [restoreDraft, restoreAnalysis, showToast]);
+
+  const isPrinterReady = printerStatus.state === 'connected' || printerStatus.state === 'printing';
+  const showBackupReminder =
+    !loadingDb &&
+    customers.length > 0 &&
+    !reminderDismissed &&
+    isBackupOverdue(settings.lastBackupAt, 7);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FAF8F5] dark:bg-[#141210] text-stone-900 dark:text-stone-100">
+      <OfflineIndicator />
+
+      {/* Compact Sticky Top Bar (56px height) */}
+      <header className="sticky top-0 z-30 h-14 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 px-3 sm:px-6">
+        <div className="max-w-6xl mx-auto h-full flex items-center justify-between gap-4">
+          {/* Zone 1: Brand */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('customers');
+              setMobileDetailOpen(false);
+            }}
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+          >
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Flame className="w-5 h-5" />
+            </span>
+            <span className="text-base sm:text-lg font-extrabold tracking-tight truncate whitespace-nowrap">
+              {th.appName}
+            </span>
+          </button>
+
+          {/* Zone 2: Desktop/Tablet Navigation */}
+          <nav className="hidden lg:flex items-center gap-2">
+            {(
+              [
+                { id: 'customers', label: th.nav.customers, icon: Users },
+                { id: 'add', label: th.nav.add, icon: UserPlus },
+                { id: 'settings', label: th.nav.settings, icon: SettingsIcon },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'add') setEditingCustomer(null);
+                    setActiveTab(item.id);
+                    setMobileDetailOpen(false);
+                  }}
+                  className={`min-h-[40px] px-4 rounded-xl text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Real Bluetooth Status + Optional Install */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:block">
+              <PWAInstallButton compact />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isPrinterReady) {
+                  setActiveTab('settings');
+                } else {
+                  void handleConnectPrinter();
+                }
+              }}
+              className={`min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                isPrinterReady
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                  : printerStatus.state === 'connecting' || printerStatus.state === 'reconnecting'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                    : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-orange-50 dark:hover:bg-orange-950/30'
+              }`}
+            >
+              {printerStatus.state === 'connecting' ||
+              printerStatus.state === 'reconnecting' ||
+              printerStatus.state === 'printing' ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : isPrinterReady ? (
+                <BluetoothConnected className="w-4 h-4 shrink-0" />
+              ) : (
+                <Bluetooth className="w-4 h-4 shrink-0" />
+              )}
+              <span className="max-w-[140px] truncate">
+                {printerStatus.state === 'printing'
+                  ? th.printerStatus.printing
+                  : printerStatus.state === 'connecting' || printerStatus.state === 'reconnecting'
+                    ? th.printerStatus.connecting
+                    : isPrinterReady
+                      ? printerStatus.deviceName || th.printerStatus.connected
+                      : printerStatus.state === 'unsupported'
+                        ? th.printerStatus.unsupported
+                        : th.printerStatus.connectAction}
+              </span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-4 pb-24 lg:pb-10">
+        {activeTab === 'customers' && (
+          <>
+            {/* Mobile Detail Full View */}
+            {mobileDetailOpen && selectedCustomer ? (
+              <div className="lg:hidden">
+                <CustomerDetailPanel
+                  customer={selectedCustomer}
+                  settings={settings}
+                  isPrinting={printerStatus.state === 'printing'}
+                  onBack={() => setMobileDetailOpen(false)}
+                  onQuickPrint={handleQuickPrint}
+                  onPrintWithNote={(c) => setOrderNoteTarget(c)}
+                  onEdit={(c) => {
+                    setEditingCustomer(c);
+                    setActiveTab('add');
+                  }}
+                  onDelete={(c) => setDeleteTarget(c)}
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left Column: Search + Frequent + Customer List */}
+                <div className="lg:col-span-7 space-y-4">
+                  {/* Always-visible big Search Bar */}
+                  <div className="relative">
+                    <Search className="w-5 h-5 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      ref={searchInputRef}
+                      type="search"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      placeholder={th.search.placeholder}
+                      aria-label={th.search.placeholder}
+                      className="w-full min-h-[54px] pl-12 pr-12 py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-base font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                    />
+                    {searchInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchInput('');
+                          setDebouncedSearch('');
+                          searchInputRef.current?.focus();
+                        }}
+                        aria-label={th.search.clear}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 7-Day Backup Reminder Banner */}
+                  {showBackupReminder && !debouncedSearch && (
+                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                            {th.home.backupReminderTitle}
+                          </p>
+                          <p className="text-xs text-amber-800 dark:text-amber-300/90 mt-0.5">
+                            {th.home.backupReminderDesc}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('settings')}
+                          className="min-h-[40px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          {th.home.backupNow}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReminderDismissed(true)}
+                          className="min-h-[40px] px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer whitespace-nowrap"
+                        >
+                          {th.home.dismissReminder}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {loadingDb ? (
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-10 text-center surface-3d border border-stone-200/80 dark:border-stone-800">
+                      <Loader2 className="w-8 h-8 animate-spin text-orange-600 mx-auto" />
+                    </div>
+                  ) : customers.length === 0 ? (
+                    /* Helpful First-Time Empty State */
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 sm:p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
+                      <div className="w-20 h-20 mx-auto rounded-3xl bg-orange-50 dark:bg-orange-950/40 flex items-center justify-center border border-orange-200/70 dark:border-orange-900/50">
+                        <svg viewBox="0 0 64 64" className="w-12 h-12" fill="none">
+                          <rect x="12" y="24" width="40" height="24" rx="6" fill="#ea580c" />
+                          <rect x="18" y="10" width="28" height="18" rx="3" fill="#fff7ed" stroke="#ea580c" strokeWidth="2.5" />
+                          <path d="M22 40H42V54L38 51L34 54L30 51L26 54L22 51V40Z" fill="#ffffff" stroke="#292524" strokeWidth="2" />
+                        </svg>
+                      </div>
+                      <h2 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
+                        {th.emptyState.title}
+                      </h2>
+                      <p className="text-sm text-stone-600 dark:text-stone-300 max-w-md mx-auto leading-relaxed">
+                        {th.emptyState.description}
+                      </p>
+                      <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCustomer(null);
+                            setActiveTab('add');
+                          }}
+                          className="btn-3d-primary min-h-[52px] px-6 rounded-2xl text-white font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Plus className="w-5 h-5 shrink-0" />
+                          <span>{th.emptyState.addFirstBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleLoadSamples()}
+                          className="btn-3d-secondary min-h-[52px] px-5 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-sm cursor-pointer"
+                        >
+                          {th.emptyState.loadSampleBtn}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Requirement 2: Do NOT list all customers on Customers page; show only searched results */}
+                      {!hasSearchQuery ? (
+                        <div className="space-y-4">
+                          <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 sm:p-7 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-3">
+                            <div className="w-12 h-12 mx-auto rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center border border-orange-200/70 dark:border-orange-900/50">
+                              <Search className="w-6 h-6" />
+                            </div>
+                            <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                              {th.search.promptTitle}
+                            </h2>
+                            <p className="text-sm text-stone-600 dark:text-stone-300 max-w-md mx-auto leading-relaxed tabular-nums">
+                              {th.search.promptDesc(customers.length)}
+                            </p>
+
+                            {frequentCustomers.length > 0 && (
+                              <div className="pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setShowRecentQuickList((prev) => !prev)}
+                                  className="text-xs font-bold text-orange-700 dark:text-orange-400 hover:underline cursor-pointer py-1.5 px-3"
+                                >
+                                  {showRecentQuickList ? th.search.hideRecentBtn : th.search.showRecentBtn}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {showRecentQuickList && frequentCustomers.length > 0 && (
+                            <section className="space-y-2.5">
+                              <h2 className="text-sm font-extrabold text-stone-600 dark:text-stone-300 px-1">
+                                {th.home.frequentTitle}
+                              </h2>
+                              <div className="space-y-3">
+                                {frequentCustomers.map((customer) => (
+                                  <CustomerCard
+                                    key={`recent-${customer.id}`}
+                                    customer={customer}
+                                    isSelected={customer.id === selectedCustomerId}
+                                    isPrinting={printerStatus.state === 'printing'}
+                                    onSelect={(c) => {
+                                      setSelectedCustomerId(c.id);
+                                      if (window.innerWidth < 1024) {
+                                        setMobileDetailOpen(true);
+                                      }
+                                    }}
+                                    onQuickPrint={handleQuickPrint}
+                                    onPrintWithNote={(c) => setOrderNoteTarget(c)}
+                                  />
+                                ))}
+                              </div>
+                            </section>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          {/* Search Count Header */}
+                          <div className="flex items-center justify-between px-1 pt-1">
+                            <h2 className="text-sm font-extrabold text-stone-600 dark:text-stone-300">
+                              {th.search.resultsCount(visibleCustomers.length, filteredCustomers.length)}
+                            </h2>
+                          </div>
+
+                          {filteredCustomers.length === 0 ? (
+                            <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-3">
+                              <h3 className="text-base font-extrabold text-stone-900 dark:text-stone-100">
+                                {th.search.noResultsTitle}
+                              </h3>
+                              <p className="text-sm text-stone-500 dark:text-stone-400">
+                                {th.search.noResultsDesc}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCustomer(null);
+                                  setActiveTab('add');
+                                }}
+                                className="btn-3d-primary min-h-[48px] px-5 rounded-2xl text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <UserPlus className="w-4 h-4 shrink-0" />
+                                <span>{th.search.addWithSearchName(debouncedSearch.trim())}</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              {visibleCustomers.map((customer) => (
+                                <CustomerCard
+                                  key={customer.id}
+                                  customer={customer}
+                                  isSelected={customer.id === selectedCustomerId}
+                                  isPrinting={printerStatus.state === 'printing'}
+                                  onSelect={(c) => {
+                                    setSelectedCustomerId(c.id);
+                                    if (window.innerWidth < 1024) {
+                                      setMobileDetailOpen(true);
+                                    }
+                                  }}
+                                  onQuickPrint={handleQuickPrint}
+                                  onPrintWithNote={(c) => setOrderNoteTarget(c)}
+                                />
+                              ))}
+
+                              {filteredCustomers.length > visibleLimit && (
+                                <button
+                                  type="button"
+                                  onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+                                  className="btn-3d-secondary w-full min-h-[50px] rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-sm cursor-pointer"
+                                >
+                                  {th.search.loadMore(filteredCustomers.length - visibleLimit)}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* Right Column (Tablet / Desktop 2-column layout): Detail + Live Slip Preview */}
+                <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-20">
+                  {selectedCustomer ? (
+                    <CustomerDetailPanel
+                      customer={selectedCustomer}
+                      settings={settings}
+                      isPrinting={printerStatus.state === 'printing'}
+                      onQuickPrint={handleQuickPrint}
+                      onPrintWithNote={(c) => setOrderNoteTarget(c)}
+                      onEdit={(c) => {
+                        setEditingCustomer(c);
+                        setActiveTab('add');
+                      }}
+                      onDelete={(c) => setDeleteTarget(c)}
+                    />
+                  ) : (
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800 text-sm text-stone-500 dark:text-stone-400">
+                      {th.home.selectCustomerHint}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === 'add' && (
+          <CustomerFormModal
+            initialCustomer={editingCustomer}
+            initialHousePrefill={
+              !editingCustomer && /\d/.test(debouncedSearch) ? debouncedSearch.trim() : ''
+            }
+            initialNamePrefill={
+              !editingCustomer && !/\d/.test(debouncedSearch) ? debouncedSearch.trim() : ''
+            }
+            existingCustomers={customers}
+            onSave={handleSaveCustomer}
+            onSwitchEditingCustomer={(target) => setEditingCustomer(target)}
+            onSelectExisting={(existing) => {
+              setEditingCustomer(null);
+              setSelectedCustomerId(existing.id);
+              setActiveTab('customers');
+              if (window.innerWidth < 1024) {
+                setMobileDetailOpen(true);
+              }
+            }}
+            onCancel={() => {
+              setEditingCustomer(null);
+              setActiveTab('customers');
+            }}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsScreen
+            settings={settings}
+            printerStatus={printerStatus}
+            customerCount={customers.length}
+            isStoragePersisted={storagePersisted}
+            onUpdateSettings={handleUpdateSettings}
+            onConnectPrinter={() => void handleConnectPrinter()}
+            onDisconnectPrinter={() => blePrinter.disconnect()}
+            onTestPrint={handleTestPrint}
+            onExportJson={() => void handleExportJson()}
+            onExportCsv={() => void handleExportCsv()}
+            onSelectImportFile={(f) => void handleSelectImportFile(f)}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation Bar (64px + safe area) */}
+      <nav
+        aria-label="เมนูหลัก"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pb-safe"
+      >
+        <div className="grid grid-cols-3 h-16">
+          {(
+            [
+              { id: 'customers', label: th.nav.customers, icon: Users },
+              { id: 'add', label: th.nav.add, icon: UserPlus },
+              { id: 'settings', label: th.nav.settings, icon: SettingsIcon },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'add') setEditingCustomer(null);
+                  setActiveTab(item.id);
+                  setMobileDetailOpen(false);
+                }}
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] cursor-pointer transition-colors ${
+                  active
+                    ? 'text-orange-600 dark:text-orange-400 font-extrabold'
+                    : 'text-stone-500 dark:text-stone-400 font-semibold'
+                }`}
+              >
+                <Icon className={`w-6 h-6 ${active ? 'stroke-[2.5]' : ''}`} />
+                <span className="text-[11px] leading-tight whitespace-nowrap">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Modals */}
+      {orderNoteTarget && (
+        <OrderNoteModal
+          customer={orderNoteTarget}
+          onConfirm={(note) => {
+            const target = orderNoteTarget;
+            setOrderNoteTarget(null);
+            void executePrintJob({ customer: target, orderNote: note });
+          }}
+          onCancel={() => setOrderNoteTarget(null)}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteConfirmModal
+          customer={deleteTarget}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {fallbackState && (
+        <PrintFallbackModal
+          customer={fallbackState.job.customer}
+          settings={settings}
+          orderNote={fallbackState.job.orderNote}
+          reasonType={fallbackState.reasonType}
+          detailMessage={fallbackState.detailMessage}
+          onRetryBluetooth={() => void handleRetryFromFallback()}
+          onSystemPrint={() => void handleSystemPrintFallback()}
+          onShareImage={() => void handleShareImageFallback()}
+          onClose={() => setFallbackState(null)}
+        />
+      )}
+
+      {restoreDraft && restoreAnalysis && (
+        <RestoreConfirmModal
+          filename={restoreDraft.filename}
+          mode={restoreDraft.mode}
+          analysis={restoreAnalysis}
+          onModeChange={(mode) =>
+            setRestoreDraft((prev) => (prev ? { ...prev, mode } : null))
+          }
+          onConfirm={() => void handleConfirmRestore()}
+          onCancel={() => setRestoreDraft(null)}
+        />
+      )}
+
+      {/* Hidden Print Fallback Sheet for window.print() */}
+      <ThermalPrintSheet
+        customer={systemPrintJob?.customer ?? null}
+        settings={settings}
+        orderNote={systemPrintJob?.orderNote}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-2xl shadow-xl border text-sm font-bold flex items-center gap-2 max-w-[92vw] ${
+            toast.tone === 'error'
+              ? 'bg-red-600 text-white border-red-700'
+              : toast.tone === 'info'
+                ? 'bg-stone-800 text-white border-stone-700'
+                : 'bg-emerald-600 text-white border-emerald-700'
+          }`}
+        >
+          {toast.tone === 'error' ? (
+            <AlertCircle className="w-5 h-5 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+          )}
+          <span className="truncate">{toast.message}</span>
+        </div>
+      )}
+    </div>
+  );
+}
