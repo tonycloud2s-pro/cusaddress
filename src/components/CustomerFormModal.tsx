@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, Printer, RotateCcw, Search, X } from 'lucide-react';
+import { AlertTriangle, Check, Eye, Pencil, Printer, X } from 'lucide-react';
 import {
   extractAddressParts,
   normalizeForSearch,
@@ -7,6 +7,13 @@ import {
 } from '../db/customerDb';
 import { th } from '../i18n/th';
 import type { Customer, CustomerInput } from '../types';
+
+const DEFAULT_NEW_CUSTOMER_NOTE = '.\n.\n.';
+
+interface DuplicateMatch {
+  customer: Customer;
+  reasons: string[];
+}
 
 interface CustomerFormModalProps {
   initialCustomer?: Customer | null;
@@ -38,17 +45,15 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     [initialCustomer, initialHousePrefill]
   );
 
-  const [houseIndexQuery, setHouseIndexQuery] = useState('');
   const [houseNumber, setHouseNumber] = useState(initialParts.houseNumber);
   const [villageName, setVillageName] = useState(initialParts.villageName);
   const [name, setName] = useState(initialCustomer?.name ?? initialNamePrefill);
   const [phone, setPhone] = useState(initialCustomer?.phone ?? '');
-  const [note, setNote] = useState(initialCustomer?.note ?? '');
+  const [note, setNote] = useState(
+    initialCustomer ? initialCustomer.note : DEFAULT_NEW_CUSTOMER_NOTE
+  );
   const [errors, setErrors] = useState<{ houseNumber?: string; name?: string }>({});
-  const [duplicateMatch, setDuplicateMatch] = useState<{
-    customer: Customer;
-    reasons: string[];
-  } | null>(null);
+  const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([]);
   const [pendingPrintAfter, setPendingPrintAfter] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -60,31 +65,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     setVillageName(parts.villageName);
     setName(initialCustomer?.name ?? initialNamePrefill);
     setPhone(initialCustomer?.phone ?? '');
-    setNote(initialCustomer?.note ?? '');
+    setNote(initialCustomer ? initialCustomer.note : DEFAULT_NEW_CUSTOMER_NOTE);
     setErrors({});
-    setDuplicateMatch(null);
+    setDuplicateMatches([]);
   }, [initialCustomer, initialHousePrefill, initialNamePrefill]);
-
-  // Index lookup by house number (space-insensitive, prefix matches prioritized)
-  const indexMatches = useMemo(() => {
-    const q = normalizeForSearch(houseIndexQuery);
-    if (!q) return [];
-
-    const prefixMatches: Customer[] = [];
-    const partialMatches: Customer[] = [];
-
-    for (const c of existingCustomers) {
-      const parts = extractAddressParts(c);
-      const normHouse = normalizeForSearch(parts.houseNumber);
-      if (normHouse.startsWith(q)) {
-        prefixMatches.push(c);
-      } else if (normHouse.includes(q)) {
-        partialMatches.push(c);
-      }
-    }
-
-    return [...prefixMatches, ...partialMatches].slice(0, 6);
-  }, [existingCustomers, houseIndexQuery]);
 
   const validate = (): boolean => {
     const nextErrors: { houseNumber?: string; name?: string } = {};
@@ -94,19 +78,19 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const findDuplicateRecord = useMemo(() => {
+  const findDuplicateMatches = useMemo(() => {
     return (
       targetHouse: string,
       targetVillage: string,
       targetName: string,
       targetPhone: string
-    ): { customer: Customer; reasons: string[] } | null => {
+    ): DuplicateMatch[] => {
       const qHouse = normalizeForSearch(targetHouse);
       const qVillage = normalizeForSearch(targetVillage);
       const qName = normalizeForSearch(targetName);
       const qPhone = normalizePhone(targetPhone);
 
-      let bestMatch: { customer: Customer; reasons: string[] } | null = null;
+      const matches: DuplicateMatch[] = [];
 
       for (const c of existingCustomers) {
         if (c.id === initialCustomer?.id) continue;
@@ -137,29 +121,27 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         }
 
         if (reasons.length > 0) {
-          if (!bestMatch || reasons.length > bestMatch.reasons.length) {
-            bestMatch = { customer: c, reasons };
-          }
+          matches.push({ customer: c, reasons });
         }
       }
 
-      return bestMatch;
+      return matches.sort((a, b) => b.reasons.length - a.reasons.length);
     };
   }, [existingCustomers, initialCustomer?.id]);
 
   // Live duplicate preview while typing
-  const liveDuplicate = useMemo(
-    () => findDuplicateRecord(houseNumber, villageName, name, phone),
-    [findDuplicateRecord, houseNumber, villageName, name, phone]
+  const liveDuplicates = useMemo(
+    () => findDuplicateMatches(houseNumber, villageName, name, phone),
+    [findDuplicateMatches, houseNumber, villageName, name, phone]
   );
 
   const handleSubmit = async (printAfterSave: boolean) => {
     if (!validate()) return;
 
-    const dup = findDuplicateRecord(houseNumber, villageName, name, phone);
-    if (dup) {
+    const dups = findDuplicateMatches(houseNumber, villageName, name, phone);
+    if (dups.length > 0) {
       setPendingPrintAfter(printAfterSave);
-      setDuplicateMatch(dup);
+      setDuplicateMatches(dups);
       return;
     }
 
@@ -172,7 +154,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   };
 
   const handleConfirmDuplicate = async () => {
-    setDuplicateMatch(null);
+    setDuplicateMatches([]);
     setSaving(true);
     try {
       await onSave({ houseNumber, villageName, name, phone, note }, pendingPrintAfter);
@@ -181,8 +163,8 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     }
   };
 
-  const handlePickFromIndex = (customer: Customer) => {
-    setHouseIndexQuery('');
+  const handleEditExistingCustomer = (customer: Customer) => {
+    setDuplicateMatches([]);
     if (onSwitchEditingCustomer) {
       onSwitchEditingCustomer(customer);
     } else {
@@ -211,96 +193,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         </button>
       </div>
 
-      {/* Requirement 1: House Number Index Lookup for loading/editing existing customers */}
-      {existingCustomers.length > 0 && (
-        <div className="mt-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/80 dark:border-orange-900/50 p-4 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label
-              htmlFor="house-index-search"
-              className="text-[40px] sm:text-[46px] font-extrabold text-orange-900 dark:text-orange-200 leading-snug"
-            >
-              {th.form.indexSectionTitle}
-            </label>
-            {isEditing && onSwitchEditingCustomer && (
-              <button
-                type="button"
-                onClick={() => {
-                  setHouseIndexQuery('');
-                  onSwitchEditingCustomer(null);
-                }}
-                className="text-[34px] sm:text-[38px] font-extrabold text-orange-700 dark:text-orange-300 hover:underline inline-flex items-center gap-2 cursor-pointer"
-              >
-                <RotateCcw className="w-8 h-8 shrink-0" />
-                <span>{th.form.indexResetToNew}</span>
-              </button>
-            )}
-          </div>
-
-          <div className="relative">
-            <Search className="w-11 h-11 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              id="house-index-search"
-              type="search"
-              value={houseIndexQuery}
-              onChange={(e) => setHouseIndexQuery(e.target.value)}
-              placeholder={th.form.indexPlaceholder}
-              className="w-full min-h-[152px] sm:min-h-[172px] pl-18 sm:pl-20 pr-18 sm:pr-20 py-5 rounded-2xl bg-white dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[52px] sm:text-[64px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
-            />
-            {houseIndexQuery && (
-              <button
-                type="button"
-                onClick={() => setHouseIndexQuery('')}
-                aria-label={th.search.clear}
-                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[80px] min-w-[68px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
-              >
-                <X className="w-11 h-11" />
-              </button>
-            )}
-          </div>
-
-          {!houseIndexQuery.trim() ? (
-            <p className="text-[34px] sm:text-[38px] text-stone-600 dark:text-stone-300 leading-snug font-medium">
-              {isEditing && initialCustomer
-                ? th.form.indexEditingBadge(extractAddressParts(initialCustomer).houseNumber)
-                : th.form.indexHint}
-            </p>
-          ) : indexMatches.length === 0 ? (
-            <p className="text-[34px] sm:text-[38px] font-bold text-stone-600 dark:text-stone-300 leading-snug">
-              {th.form.indexNoMatch}
-            </p>
-          ) : (
-            <div className="space-y-3 max-h-96 overflow-y-auto pt-0.5">
-              {indexMatches.map((c) => {
-                const parts = extractAddressParts(c);
-                return (
-                  <button
-                    key={`idx-${c.id}`}
-                    type="button"
-                    onClick={() => handlePickFromIndex(c)}
-                    className="w-full text-left rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 hover:border-orange-400 px-4 py-4 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[44px] sm:text-[50px] font-extrabold text-orange-700 dark:text-orange-400">
-                        {parts.houseNumber}
-                      </span>
-                      <span className="text-[38px] sm:text-[42px] font-extrabold text-stone-800 dark:text-stone-100 truncate">
-                        {c.name}
-                      </span>
-                    </div>
-                    {(parts.villageName || c.phone) && (
-                      <p className="text-[32px] text-stone-600 dark:text-stone-300 truncate mt-1 tabular-nums font-medium">
-                        {[parts.villageName, c.phone].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Requirement 3: Strict top-to-bottom field order (3.1 -> 3.5) */}
+      {/* Strict top-to-bottom field order (3.1 -> 3.5) */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -399,7 +292,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           />
         </div>
 
-        {/* 3.5 หมายเหตุ */}
+        {/* 3.5 หมายเหตุ (Multiline textarea allowing manual Enter newlines anywhere) */}
         <div>
           <label
             htmlFor="cust-note"
@@ -407,36 +300,79 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           >
             {th.form.noteLabel}
           </label>
-          <input
+          <textarea
             id="cust-note"
-            type="text"
+            rows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={th.form.notePlaceholder}
-            className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+            className="w-full min-h-[216px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 leading-snug resize-y"
           />
         </div>
 
-        {/* Inline duplicate warning if already saved */}
-        {liveDuplicate && (
-          <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
+        {/* Inline duplicate warning showing existing matching records so user can decide */}
+        {liveDuplicates.length > 0 && (
+          <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-700 p-4 sm:p-5 space-y-4">
+            <div className="flex items-start gap-3">
               <AlertTriangle className="w-10 h-10 text-amber-600 dark:text-amber-400 shrink-0 mt-1" />
-              <p className="text-[36px] sm:text-[42px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug break-words">
-                {th.form.duplicateInlineNotice(
-                  liveDuplicate.reasons,
-                  liveDuplicate.customer.name,
-                  extractAddressParts(liveDuplicate.customer).houseNumber
-                )}
+              <p className="text-[38px] sm:text-[44px] font-extrabold text-amber-900 dark:text-amber-200 leading-tight break-words">
+                {th.form.duplicateInlineHeader(liveDuplicates.length)}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => handlePickFromIndex(liveDuplicate.customer)}
-              className="min-h-[82px] px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[36px] font-extrabold text-center shrink-0 cursor-pointer"
-            >
-              {th.form.editExistingBtn}
-            </button>
+
+            <div className="space-y-3">
+              {liveDuplicates.map(({ customer: existing, reasons }) => {
+                const parts = extractAddressParts(existing);
+                return (
+                  <div
+                    key={`dup-inline-${existing.id}`}
+                    className="rounded-xl bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 p-4 space-y-2.5"
+                  >
+                    <p className="text-[30px] sm:text-[34px] font-extrabold text-amber-700 dark:text-amber-300 leading-snug">
+                      {reasons.join(' · ')}
+                    </p>
+                    <p className="text-[40px] sm:text-[46px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight break-words">
+                      {existing.name}
+                    </p>
+                    <p className="text-[34px] sm:text-[38px] font-bold text-stone-700 dark:text-stone-200 leading-snug break-words">
+                      {[parts.houseNumber, parts.villageName].filter(Boolean).join(' · ')}
+                    </p>
+                    {existing.phone.trim() && (
+                      <p className="text-[32px] sm:text-[36px] font-bold text-orange-700 dark:text-orange-400 tabular-nums">
+                        {th.customerCard.callLabel} {existing.phone}
+                      </p>
+                    )}
+                    {existing.note.trim() && (
+                      <p className="text-[30px] sm:text-[34px] font-semibold text-amber-900 dark:text-amber-200 whitespace-pre-line break-words">
+                        {th.customerCard.noteLabel}: {existing.note}
+                      </p>
+                    )}
+
+                    <div className="pt-1 flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleEditExistingCustomer(existing)}
+                        className="min-h-[78px] px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[34px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <Pencil className="w-7 h-7 shrink-0" />
+                        <span>{th.form.editExistingBtn}</span>
+                      </button>
+
+                      {onSelectExisting && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectExisting(existing)}
+                          className="min-h-[78px] px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-[34px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                        >
+                          <Eye className="w-7 h-7 shrink-0" />
+                          <span>{th.form.openExisting}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -473,64 +409,96 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         </div>
       </form>
 
-      {/* Duplicate record confirmation modal */}
-      {duplicateMatch && (
+      {/* Duplicate record confirmation modal with full existing customer comparison list */}
+      {duplicateMatches.length > 0 && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
           <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800 my-auto max-h-[92vh] overflow-y-auto">
             <div className="flex items-start gap-3">
               <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-10 h-10" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-[46px] sm:text-[54px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                   {th.form.duplicateTitle}
                 </h3>
-                <p className="mt-2 text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 leading-snug">
-                  {th.form.duplicateDesc(
-                    duplicateMatch.reasons,
-                    duplicateMatch.customer.name,
-                    duplicateMatch.customer.address.replace(/\n/g, ' '),
-                    duplicateMatch.customer.phone
-                  )}
+                <p className="mt-2 text-[34px] sm:text-[40px] text-stone-600 dark:text-stone-300 leading-snug">
+                  {th.form.duplicateModalSubtitle(duplicateMatches.length)}
                 </p>
               </div>
+            </div>
+
+            {/* Existing duplicate customer details */}
+            <div className="mt-4 space-y-3 max-h-[42vh] overflow-y-auto pr-1">
+              {duplicateMatches.map(({ customer: existing, reasons }) => {
+                const parts = extractAddressParts(existing);
+                return (
+                  <div
+                    key={`dup-modal-${existing.id}`}
+                    className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-800 p-4 space-y-2"
+                  >
+                    <p className="text-[30px] sm:text-[34px] font-extrabold text-amber-700 dark:text-amber-300 leading-snug">
+                      {reasons.join(' · ')}
+                    </p>
+                    <p className="text-[42px] sm:text-[48px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight break-words">
+                      {existing.name}
+                    </p>
+                    <p className="text-[36px] sm:text-[40px] font-bold text-stone-800 dark:text-stone-200 leading-snug break-words">
+                      {[parts.houseNumber, parts.villageName].filter(Boolean).join(' · ')}
+                    </p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[32px] sm:text-[36px] font-bold text-stone-600 dark:text-stone-300 tabular-nums">
+                      {existing.phone.trim() && (
+                        <span className="text-orange-700 dark:text-orange-400">
+                          {th.customerCard.callLabel} {existing.phone}
+                        </span>
+                      )}
+                      <span>{th.customerCard.printedCount(existing.printCount)}</span>
+                    </div>
+                    {existing.note.trim() && (
+                      <p className="text-[30px] sm:text-[34px] font-semibold text-amber-900 dark:text-amber-200 whitespace-pre-line break-words">
+                        {th.customerCard.noteLabel}: {existing.note}
+                      </p>
+                    )}
+
+                    <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleEditExistingCustomer(existing)}
+                        className="btn-3d-primary flex-1 min-h-[84px] px-4 py-2.5 rounded-xl text-white font-extrabold text-[36px] sm:text-[40px] inline-flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
+                      >
+                        <Pencil className="w-8 h-8 shrink-0" />
+                        <span>{th.form.editExistingBtn}</span>
+                      </button>
+
+                      {onSelectExisting && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDuplicateMatches([]);
+                            onSelectExisting(existing);
+                          }}
+                          className="btn-3d-secondary flex-1 min-h-[84px] px-4 py-2.5 rounded-xl bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[36px] sm:text-[40px] inline-flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
+                        >
+                          <Eye className="w-8 h-8 shrink-0" />
+                          <span>{th.form.openExisting}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="mt-5 flex flex-col gap-3">
               <button
                 type="button"
-                onClick={() => {
-                  const existing = duplicateMatch.customer;
-                  setDuplicateMatch(null);
-                  handlePickFromIndex(existing);
-                }}
-                className="btn-3d-primary w-full min-h-[94px] px-4 py-3 rounded-2xl text-white font-extrabold text-[42px] sm:text-[48px] text-center leading-snug cursor-pointer"
-              >
-                {th.form.editExistingBtn}
-              </button>
-              {onSelectExisting && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const existing = duplicateMatch.customer;
-                    setDuplicateMatch(null);
-                    onSelectExisting(existing);
-                  }}
-                  className="btn-3d-secondary w-full min-h-[90px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[40px] sm:text-[44px] text-center leading-snug cursor-pointer"
-                >
-                  {th.form.openExisting}
-                </button>
-              )}
-              <button
-                type="button"
                 onClick={handleConfirmDuplicate}
-                className="btn-3d-secondary w-full min-h-[90px] px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-extrabold text-[38px] sm:text-[42px] text-center leading-snug cursor-pointer"
+                className="btn-3d-secondary w-full min-h-[90px] px-4 py-3 rounded-2xl bg-amber-100 dark:bg-amber-950/40 border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 font-extrabold text-[38px] sm:text-[42px] text-center leading-snug cursor-pointer"
               >
                 {th.form.confirmSaveDuplicate}
               </button>
               <button
                 type="button"
-                onClick={() => setDuplicateMatch(null)}
+                onClick={() => setDuplicateMatches([])}
                 className="min-h-[76px] text-[38px] font-bold text-stone-500 dark:text-stone-400 cursor-pointer"
               >
                 {th.form.cancelBtn}

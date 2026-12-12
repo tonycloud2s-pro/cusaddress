@@ -92,12 +92,16 @@ export function extractAddressParts(customer: Pick<Customer, 'houseNumber' | 'vi
   houseNumber: string;
   villageName: string;
 } {
-  if (customer.houseNumber !== undefined || customer.villageName !== undefined) {
+  const explicitHouse = (customer.houseNumber ?? '').trim();
+  const explicitVillage = (customer.villageName ?? '').trim();
+
+  if (explicitHouse || explicitVillage) {
     return {
-      houseNumber: customer.houseNumber ?? '',
-      villageName: customer.villageName ?? '',
+      houseNumber: explicitHouse,
+      villageName: explicitVillage,
     };
   }
+
   const lines = customer.address.replace(/\r\n/g, '\n').split('\n');
   const first = (lines[0] ?? '').trim();
   const rest = lines.slice(1).join('\n').trim();

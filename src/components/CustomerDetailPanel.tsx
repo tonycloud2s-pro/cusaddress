@@ -97,7 +97,7 @@ export const CustomerDetailPanel: React.FC<CustomerDetailPanelProps> = ({
         )}
 
         {customer.note.trim() && (
-          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 px-4 py-4 text-[42px] sm:text-[48px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug break-words">
+          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 px-4 py-4 text-[42px] sm:text-[48px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug whitespace-pre-line break-words">
             {th.customerCard.noteLabel}: {customer.note}
           </div>
         )}

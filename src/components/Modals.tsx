@@ -58,13 +58,13 @@ export const OrderNoteModal: React.FC<OrderNoteModalProps> = ({
           </button>
         </div>
 
-        <input
-          type="text"
+        <textarea
+          rows={3}
           value={orderNote}
           onChange={(e) => setOrderNote(e.target.value)}
           placeholder={th.orderNoteModal.placeholder}
           autoFocus
-          className="mt-4 w-full min-h-[100px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[42px] sm:text-[48px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[28px] sm:placeholder:text-[32px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+          className="mt-4 w-full min-h-[150px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[42px] sm:text-[48px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[28px] sm:placeholder:text-[32px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 leading-snug resize-y"
         />
 
         {/* Interactive quick-fill buttons */}

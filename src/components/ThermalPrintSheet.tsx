@@ -96,6 +96,7 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
               padding: '8px 10px',
               fontSize: '18pt',
               fontWeight: 700,
+              whiteSpace: 'pre-line',
               marginBottom: '10px',
             }}
           >
@@ -110,6 +111,7 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
               paddingTop: '8px',
               fontSize: '18pt',
               fontWeight: 700,
+              whiteSpace: 'pre-line',
             }}
           >
             ออเดอร์: {orderNote.trim()}

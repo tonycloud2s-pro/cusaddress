@@ -87,6 +87,27 @@ interface FallbackModalState {
 }
 
 const PAGE_SIZE = 50;
+const LAST_PRINTER_STORAGE_KEY = 'dap_last_printer_id';
+
+function readCachedPrinterId(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_PRINTER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedPrinterId(printerId: string | null): void {
+  try {
+    if (printerId) {
+      window.localStorage.setItem(LAST_PRINTER_STORAGE_KEY, printerId);
+    } else {
+      window.localStorage.removeItem(LAST_PRINTER_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('customers');
@@ -128,6 +149,13 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const mainScrollRef = useRef<HTMLElement>(null);
+  const lastPrinterIdRef = useRef<string | null>(readCachedPrinterId());
+  const [lockedShellHeight, setLockedShellHeight] = useState<number | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const baseViewportHeightRef = useRef<number>(
+    typeof window !== 'undefined' ? window.innerHeight : 0
+  );
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'success') => {
     if (toastTimerRef.current) {
@@ -150,9 +178,35 @@ export default function App() {
     }
   }, [settings.theme]);
 
-  // Subscribe to BLE printer status
+  // Keep ref and localStorage cache synced with saved printer ID
   useEffect(() => {
-    return blePrinter.subscribe(setPrinterStatus);
+    if (settings.lastPrinterId) {
+      lastPrinterIdRef.current = settings.lastPrinterId;
+      writeCachedPrinterId(settings.lastPrinterId);
+    }
+  }, [settings.lastPrinterId]);
+
+  // Subscribe to BLE printer status + trigger immediate & lifecycle auto-reconnect
+  useEffect(() => {
+    const unsub = blePrinter.subscribe(setPrinterStatus);
+    void blePrinter.tryAutoReconnect(lastPrinterIdRef.current);
+
+    const handleResumeReconnect = () => {
+      if (document.visibilityState !== 'hidden' && !blePrinter.isConnected()) {
+        void blePrinter.tryAutoReconnect(lastPrinterIdRef.current);
+      }
+    };
+
+    window.addEventListener('focus', handleResumeReconnect);
+    window.addEventListener('online', handleResumeReconnect);
+    document.addEventListener('visibilitychange', handleResumeReconnect);
+
+    return () => {
+      unsub();
+      window.removeEventListener('focus', handleResumeReconnect);
+      window.removeEventListener('online', handleResumeReconnect);
+      document.removeEventListener('visibilitychange', handleResumeReconnect);
+    };
   }, []);
 
   // Initial IndexedDB load + persistent storage request + silent BLE auto-reconnect
@@ -172,6 +226,8 @@ export default function App() {
         setStoragePersisted(persisted || (await isStoragePersisted()));
 
         if (loadedSettings.lastPrinterId) {
+          lastPrinterIdRef.current = loadedSettings.lastPrinterId;
+          writeCachedPrinterId(loadedSettings.lastPrinterId);
           void blePrinter.tryAutoReconnect(loadedSettings.lastPrinterId);
         }
       } catch {
@@ -183,6 +239,71 @@ export default function App() {
 
     return () => {
       mounted = false;
+    };
+  }, []);
+
+  // Scroll main container to top on tab or detail switch
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab, mobileDetailOpen]);
+
+  // Keep bottom navigation locked in place even when virtual keyboard opens on mobile
+  useEffect(() => {
+    const isEditableFocused = () => {
+      const el = document.activeElement;
+      return el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.tagName === 'SELECT';
+    };
+
+    const syncViewportLock = () => {
+      const winH = window.innerHeight;
+      const vvH = window.visualViewport?.height ?? winH;
+
+      if (!isEditableFocused()) {
+        baseViewportHeightRef.current = Math.max(winH, vvH);
+        setLockedShellHeight(null);
+        setKeyboardInset(0);
+        return;
+      }
+
+      if (winH > baseViewportHeightRef.current) {
+        baseViewportHeightRef.current = winH;
+      }
+
+      const inset = Math.max(0, baseViewportHeightRef.current - vvH);
+      if (inset > 120) {
+        setLockedShellHeight(baseViewportHeightRef.current);
+        setKeyboardInset(inset);
+      } else {
+        setLockedShellHeight(null);
+        setKeyboardInset(0);
+      }
+    };
+
+    const handleOrientationReset = () => {
+      window.setTimeout(() => {
+        baseViewportHeightRef.current = window.innerHeight;
+        syncViewportLock();
+      }, 250);
+    };
+
+    const handleFocusOut = () => {
+      window.setTimeout(syncViewportLock, 120);
+    };
+
+    window.addEventListener('resize', syncViewportLock);
+    window.addEventListener('orientationchange', handleOrientationReset);
+    window.visualViewport?.addEventListener('resize', syncViewportLock);
+    document.addEventListener('focusin', syncViewportLock);
+    document.addEventListener('focusout', handleFocusOut);
+
+    return () => {
+      window.removeEventListener('resize', syncViewportLock);
+      window.removeEventListener('orientationchange', handleOrientationReset);
+      window.visualViewport?.removeEventListener('resize', syncViewportLock);
+      document.removeEventListener('focusin', syncViewportLock);
+      document.removeEventListener('focusout', handleFocusOut);
     };
   }, []);
 
@@ -283,6 +404,8 @@ export default function App() {
   const handleConnectPrinter = useCallback(async (): Promise<boolean> => {
     try {
       const device = await blePrinter.connect();
+      lastPrinterIdRef.current = device.id;
+      writeCachedPrinterId(device.id);
       await handleUpdateSettings({
         lastPrinterId: device.id,
         lastPrinterName: device.name,
@@ -310,8 +433,21 @@ export default function App() {
       }
 
       if (!blePrinter.isConnected()) {
-        setFallbackState({ job, reasonType: 'not_connected' });
-        return;
+        const silentConnected = await blePrinter.ensureConnected(
+          settings.lastPrinterId ?? lastPrinterIdRef.current
+        );
+        if (!silentConnected) {
+          if (settings.lastPrinterId || lastPrinterIdRef.current) {
+            const manualConnected = await handleConnectPrinter();
+            if (!manualConnected) {
+              setFallbackState({ job, reasonType: 'not_connected' });
+              return;
+            }
+          } else {
+            setFallbackState({ job, reasonType: 'not_connected' });
+            return;
+          }
+        }
       }
 
       try {
@@ -350,7 +486,7 @@ export default function App() {
         });
       }
     },
-    [settings, showToast]
+    [handleConnectPrinter, settings, showToast]
   );
 
   const handleQuickPrint = useCallback(
@@ -533,11 +669,14 @@ export default function App() {
     isBackupOverdue(settings.lastBackupAt, 7);
 
   return (
-    <div className="min-h-dvh w-full flex flex-col bg-[#FAF8F5] dark:bg-[#141210] text-stone-900 dark:text-stone-100">
+    <div
+      style={lockedShellHeight ? { height: `${lockedShellHeight}px` } : undefined}
+      className="h-full w-full flex flex-col overflow-hidden bg-[#FAF8F5] dark:bg-[#141210] text-stone-900 dark:text-stone-100"
+    >
       <OfflineIndicator />
 
-      {/* Compact Sticky Top Bar */}
-      <header className="sticky top-0 z-30 min-h-[76px] py-2.5 w-full bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 px-3 sm:px-6 lg:px-8">
+      {/* Locked Top Bar */}
+      <header className="shrink-0 z-30 min-h-[76px] py-2.5 w-full bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 px-3 sm:px-6 lg:px-8">
         <div className="w-full h-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
           {/* Zone 1: Brand */}
           <button
@@ -624,21 +763,35 @@ export default function App() {
               <span className="max-w-full sm:max-w-[260px] truncate">
                 {printerStatus.state === 'printing'
                   ? th.printerStatus.printing
-                  : printerStatus.state === 'connecting' || printerStatus.state === 'reconnecting'
-                    ? th.printerStatus.connecting
-                    : isPrinterReady
-                      ? printerStatus.deviceName || th.printerStatus.connected
-                      : printerStatus.state === 'unsupported'
-                        ? th.printerStatus.unsupported
-                        : th.printerStatus.connectAction}
+                  : printerStatus.state === 'reconnecting'
+                    ? th.printerStatus.reconnecting
+                    : printerStatus.state === 'connecting'
+                      ? th.printerStatus.connecting
+                      : isPrinterReady
+                        ? printerStatus.deviceName || th.printerStatus.connected
+                        : printerStatus.state === 'unsupported'
+                          ? th.printerStatus.unsupported
+                          : th.printerStatus.connectAction}
               </span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area (Full width across mobile, tablet, and desktop) */}
-      <main className="flex-1 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-36 lg:pb-10">
+      {/* Main Scrollable Content Area (top header & bottom nav bar remain locked) */}
+      <main
+        ref={mainScrollRef}
+        style={keyboardInset > 0 ? { paddingBottom: `${keyboardInset + 24}px` } : undefined}
+        onFocusCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+            window.setTimeout(() => {
+              target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }, 150);
+          }
+        }}
+        className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-12 lg:pb-10"
+      >
         {activeTab === 'customers' && (
           <>
             {/* Mobile Detail Full View */}
@@ -960,7 +1113,7 @@ export default function App() {
                 </div>
 
                 {/* Right Column (Tablet / Desktop 2-column layout): Detail + Live Slip Preview */}
-                <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-24">
+                <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2">
                   {selectedCustomer ? (
                     <CustomerDetailPanel
                       customer={selectedCustomer}
@@ -1029,10 +1182,10 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Locked Mobile Bottom Navigation Bar */}
       <nav
         aria-label="เมนูหลัก"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pb-safe"
+        className="lg:hidden shrink-0 z-40 w-full bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pb-safe"
       >
         <div className="grid grid-cols-3 h-[104px]">
           {(

@@ -104,13 +104,15 @@ export const th = {
     phoneLabel: 'เบอร์โทร',
     phonePlaceholder: 'เช่น 081-234-5678',
     noteLabel: 'หมายเหตุ',
-    notePlaceholder: 'เช่น ฝากป้อมยามได้เลย / โทรก่อนถึงบ้าน',
+    notePlaceholder: 'เช่น ฝากป้อมยามได้เลย (กด Enter เพื่อขึ้นบรรทัดใหม่ได้อิสระ)',
     saveBtn: 'บันทึกข้อมูล',
     saveAndPrintBtn: 'บันทึกและพิมพ์ทันที',
     cancelBtn: 'ยกเลิก',
     nameRequired: 'กรุณากรอกชื่อลูกค้า',
     addressRequired: 'กรุณากรอกบ้านเลขที่',
-    duplicateTitle: 'พบข้อมูลนี้เคยบันทึกไว้แล้ว',
+    duplicateTitle: 'พบข้อมูลลูกค้าซ้ำในระบบ',
+    duplicateModalSubtitle: (count: number) =>
+      `พบรายชื่อหรือข้อมูลเดิมที่ตรงกัน ${count.toLocaleString()} รายการ กรุณาตรวจสอบข้อมูลที่มีอยู่ก่อนตัดสินใจบันทึก:`,
     duplicateDesc: (
       reasons: string[],
       existingName: string,
@@ -121,6 +123,8 @@ export const th = {
     duplicateReasonHouse: 'บ้านเลขที่ตรงกัน',
     duplicateReasonPhone: 'เบอร์โทรตรงกัน',
     duplicateReasonName: 'ชื่อลูกค้าตรงกัน',
+    duplicateInlineHeader: (count: number) =>
+      `แจ้งเตือนข้อมูลซ้ำ: พบรายชื่อที่มีอยู่แล้ว ${count.toLocaleString()} ราย`,
     duplicateInlineNotice: (reasons: string[], existingName: string, existingHouse: string) =>
       `ข้อมูลนี้เคยบันทึกไว้แล้ว (${reasons.join(', ')}) : ${existingHouse} · ${existingName}`,
     editExistingBtn: 'เปิดแก้ไขข้อมูลเดิม',

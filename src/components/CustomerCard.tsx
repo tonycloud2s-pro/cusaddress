@@ -94,7 +94,7 @@ export const CustomerCard: React.FC<CustomerCardProps> = React.memo(
             </p>
 
             {customer.note.trim() && (
-              <p className="mt-3.5 text-[42px] sm:text-[48px] text-amber-800 dark:text-amber-300 font-bold leading-snug break-words">
+              <p className="mt-3.5 text-[42px] sm:text-[48px] text-amber-800 dark:text-amber-300 font-bold leading-snug whitespace-pre-line break-words">
                 {th.customerCard.noteLabel}: {customer.note}
               </p>
             )}
