@@ -49,9 +49,9 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
 
   return (
     <div className="flex flex-col items-center">
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 text-base sm:text-lg text-stone-600 dark:text-stone-300 mb-2 px-1">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[22px] sm:text-[26px] text-stone-700 dark:text-stone-200 mb-3 px-1">
         <span className="font-extrabold">{th.slipPreview.title}</span>
-        <span className="tabular-nums font-semibold">
+        <span className="tabular-nums font-bold">
           {th.slipPreview.paperLabel(settings.paperWidth)} · {dimensions.w}×{dimensions.h} px
         </span>
       </div>
@@ -59,7 +59,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
       {/* Thermal receipt paper frame */}
       <div
         className={`w-full rounded-2xl bg-stone-200/80 dark:bg-stone-950/70 p-3 sm:p-4 flex justify-center border border-stone-300/70 dark:border-stone-800 ${
-          compact ? 'max-h-[460px] overflow-y-auto' : ''
+          compact ? 'max-h-[480px] overflow-y-auto' : ''
         }`}
       >
         <div
@@ -76,7 +76,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div className="h-48 flex items-center justify-center text-lg font-semibold text-stone-500">
+            <div className="h-48 flex items-center justify-center text-[24px] font-bold text-stone-500">
               กำลังสร้างตัวอย่าง...
             </div>
           )}

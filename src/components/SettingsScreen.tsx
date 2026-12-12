@@ -73,7 +73,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   return (
     <div className="w-full max-w-6xl mx-auto space-y-5 sm:space-y-6 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-stone-900 dark:text-stone-100">
+        <h2 className="text-[36px] sm:text-[44px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
           {th.settings.title}
         </h2>
         <div className="sm:hidden">
@@ -84,11 +84,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* 1. Bluetooth Thermal Printer */}
       <section className="bg-white dark:bg-stone-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
+          <h3 className="text-[32px] sm:text-[36px] font-extrabold text-stone-900 dark:text-stone-100 leading-snug">
             {th.settings.printerSection}
           </h3>
           <span
-            className={`text-lg font-bold inline-flex items-center gap-2 ${
+            className={`text-[24px] sm:text-[28px] font-extrabold inline-flex items-center gap-2 ${
               isConnected
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : printerStatus.state === 'unsupported'
@@ -97,9 +97,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             }`}
           >
             {isConnected ? (
-              <BluetoothConnected className="w-5 h-5 shrink-0" />
+              <BluetoothConnected className="w-7 h-7 shrink-0" />
             ) : (
-              <Bluetooth className="w-5 h-5 shrink-0" />
+              <Bluetooth className="w-7 h-7 shrink-0" />
             )}
             <span>
               {isConnected
@@ -112,28 +112,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         {settings.lastPrinterName && (
-          <p className="text-lg text-stone-600 dark:text-stone-300">
+          <p className="text-[24px] sm:text-[26px] text-stone-600 dark:text-stone-300 font-medium">
             {th.settings.rememberedDevice(settings.lastPrinterName)}
           </p>
         )}
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
             type="button"
             onClick={onConnectPrinter}
             disabled={printerStatus.state === 'connecting'}
-            className="btn-3d-primary flex-1 min-h-[64px] px-5 rounded-2xl text-white font-extrabold text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
+            className="btn-3d-primary flex-1 min-h-[78px] px-5 py-3 rounded-2xl text-white font-extrabold text-[28px] sm:text-[32px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer disabled:opacity-60"
           >
-            <Bluetooth className="w-6 h-6 shrink-0" />
+            <Bluetooth className="w-8 h-8 shrink-0" />
             <span>{th.settings.printerConnectBtn}</span>
           </button>
 
           <button
             type="button"
             onClick={onTestPrint}
-            className="btn-3d-secondary min-h-[64px] px-5 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
+            className="btn-3d-secondary min-h-[78px] px-5 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[28px] sm:text-[32px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer"
           >
-            <Printer className="w-6 h-6 text-orange-600 dark:text-orange-400 shrink-0" />
+            <Printer className="w-8 h-8 text-orange-600 dark:text-orange-400 shrink-0" />
             <span>{th.settings.printerTestBtn}</span>
           </button>
 
@@ -141,21 +141,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <button
               type="button"
               onClick={onDisconnectPrinter}
-              className="btn-3d-secondary min-h-[64px] px-5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 font-bold text-xl cursor-pointer whitespace-nowrap"
+              className="btn-3d-secondary min-h-[78px] px-5 py-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 font-extrabold text-[28px] text-center leading-snug cursor-pointer"
             >
               {th.settings.printerDisconnectBtn}
             </button>
           )}
         </div>
 
-        <p className="text-lg text-stone-600 dark:text-stone-300 leading-relaxed">
+        <p className="text-[22px] sm:text-[26px] text-stone-600 dark:text-stone-300 leading-relaxed font-medium">
           {th.settings.bleNote}
         </p>
       </section>
 
       {/* 2. Slip Layout + Live Preview */}
       <section className="bg-white dark:bg-stone-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 surface-3d border border-stone-200/80 dark:border-stone-800">
-        <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 mb-5">
+        <h3 className="text-[32px] sm:text-[36px] font-extrabold text-stone-900 dark:text-stone-100 mb-5 leading-snug">
           {th.settings.slipSection}
         </h3>
 
@@ -165,7 +165,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <div>
               <label
                 htmlFor="shop-name"
-                className="block text-xl font-extrabold text-stone-800 dark:text-stone-200 mb-2"
+                className="block text-[28px] sm:text-[32px] font-extrabold text-stone-800 dark:text-stone-200 mb-2 leading-snug"
               >
                 {th.settings.shopNameLabel}
               </label>
@@ -175,16 +175,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 value={settings.shopName}
                 onChange={(e) => onUpdateSettings({ shopName: e.target.value })}
                 placeholder={th.settings.shopNamePlaceholder}
-                className="w-full min-h-[62px] px-4 py-3 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-xl font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full min-h-[76px] px-4 py-3.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[28px] sm:text-[32px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
 
             {/* Paper Width */}
             <div>
-              <span className="block text-xl font-extrabold text-stone-800 dark:text-stone-200 mb-2">
+              <span className="block text-[28px] sm:text-[32px] font-extrabold text-stone-800 dark:text-stone-200 mb-2">
                 {th.settings.paperWidthLabel}
               </span>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {([58, 80] as const).map((w) => {
                   const active = settings.paperWidth === w;
                   return (
@@ -192,7 +192,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       key={w}
                       type="button"
                       onClick={() => onUpdateSettings({ paperWidth: w })}
-                      className={`min-h-[60px] px-4 rounded-2xl font-extrabold text-xl border transition-all cursor-pointer ${
+                      className={`min-h-[72px] px-4 py-3 rounded-2xl font-extrabold text-[26px] sm:text-[30px] border transition-all text-center leading-snug cursor-pointer ${
                         active
                           ? 'bg-orange-600 text-white border-orange-700 shadow-md'
                           : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
@@ -207,10 +207,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             {/* Font Scale */}
             <div>
-              <span className="block text-xl font-extrabold text-stone-800 dark:text-stone-200 mb-2">
+              <span className="block text-[28px] sm:text-[32px] font-extrabold text-stone-800 dark:text-stone-200 mb-2">
                 {th.settings.fontScaleLabel}
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
                 {FONT_SCALE_PRESETS.map((preset) => {
                   const active = Math.abs(settings.fontScale - preset.value) < 0.05;
                   return (
@@ -218,7 +218,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       key={preset.value}
                       type="button"
                       onClick={() => onUpdateSettings({ fontScale: preset.value })}
-                      className={`min-h-[56px] px-3 rounded-xl font-bold text-lg border transition-all cursor-pointer ${
+                      className={`min-h-[68px] px-3 py-2.5 rounded-xl font-extrabold text-[24px] sm:text-[26px] border transition-all text-center leading-snug cursor-pointer ${
                         active
                           ? 'bg-orange-600 text-white border-orange-700 shadow-sm'
                           : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
@@ -252,16 +252,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               ].map((item) => (
                 <label
                   key={item.key}
-                  className="flex items-center justify-between gap-4 min-h-[64px] px-4 py-3.5 rounded-2xl bg-stone-50 dark:bg-stone-950/60 border border-stone-200/70 dark:border-stone-800 cursor-pointer"
+                  className="flex items-center justify-between gap-4 min-h-[76px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950/60 border border-stone-200/70 dark:border-stone-800 cursor-pointer"
                 >
-                  <span className="text-lg sm:text-xl font-bold text-stone-800 dark:text-stone-200 leading-snug">
+                  <span className="text-[26px] sm:text-[30px] font-bold text-stone-800 dark:text-stone-200 leading-snug">
                     {item.label}
                   </span>
                   <input
                     type="checkbox"
                     checked={item.checked}
                     onChange={(e) => onUpdateSettings({ [item.key]: e.target.checked })}
-                    className="w-7 h-7 accent-orange-600 rounded cursor-pointer shrink-0"
+                    className="w-9 h-9 accent-orange-600 rounded cursor-pointer shrink-0"
                   />
                 </label>
               ))}
@@ -280,7 +280,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* 3. Appearance & Install */}
       <section className="bg-white dark:bg-stone-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
-        <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
+        <h3 className="text-[32px] sm:text-[36px] font-extrabold text-stone-900 dark:text-stone-100 leading-snug">
           {th.settings.appearanceSection}
         </h3>
 
@@ -290,22 +290,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onClick={() =>
               onUpdateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
             }
-            className="btn-3d-secondary flex-1 min-h-[64px] px-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-xl inline-flex items-center justify-between cursor-pointer"
+            className="btn-3d-secondary flex-1 min-h-[76px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[26px] sm:text-[30px] inline-flex items-center justify-between gap-3 cursor-pointer"
           >
-            <span className="inline-flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-3 text-left leading-snug">
               {settings.theme === 'dark' ? (
-                <Moon className="w-6 h-6 text-amber-400 shrink-0" />
+                <Moon className="w-8 h-8 text-amber-400 shrink-0" />
               ) : (
-                <Sun className="w-6 h-6 text-orange-600 shrink-0" />
+                <Sun className="w-8 h-8 text-orange-600 shrink-0" />
               )}
               <span>{th.settings.darkModeLabel}</span>
             </span>
-            <span className="text-lg font-extrabold text-orange-600 dark:text-orange-400">
+            <span className="text-[24px] font-extrabold text-orange-600 dark:text-orange-400 shrink-0">
               {settings.theme === 'dark' ? 'เปิดอยู่' : 'ปิดอยู่'}
             </span>
           </button>
 
-          <div className="sm:w-72">
+          <div className="sm:w-80">
             <PWAInstallButton />
           </div>
         </div>
@@ -314,15 +314,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* 4. Backup & Restore */}
       <section className="bg-white dark:bg-stone-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
+          <h3 className="text-[32px] sm:text-[36px] font-extrabold text-stone-900 dark:text-stone-100 leading-snug">
             {th.settings.backupSection}
           </h3>
-          <span className="text-lg font-bold text-stone-600 dark:text-stone-300 tabular-nums">
+          <span className="text-[24px] sm:text-[26px] font-bold text-stone-600 dark:text-stone-300 tabular-nums">
             {th.home.totalCustomers(customerCount)}
           </span>
         </div>
 
-        <p className="text-lg sm:text-xl text-stone-600 dark:text-stone-300 tabular-nums">
+        <p className="text-[24px] sm:text-[28px] text-stone-600 dark:text-stone-300 tabular-nums font-medium leading-relaxed">
           {settings.lastBackupAt
             ? th.settings.lastBackupLabel(formatThaiDateTime(settings.lastBackupAt))
             : th.settings.neverBackedUp}
@@ -332,27 +332,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <button
             type="button"
             onClick={onExportJson}
-            className="btn-3d-primary min-h-[64px] px-4 rounded-2xl text-white font-extrabold text-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-3d-primary min-h-[76px] px-4 py-3 rounded-2xl text-white font-extrabold text-[26px] sm:text-[28px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer"
           >
-            <Download className="w-6 h-6 shrink-0" />
+            <Download className="w-7 h-7 shrink-0" />
             <span>{th.settings.exportJsonBtn}</span>
           </button>
 
           <button
             type="button"
             onClick={onExportCsv}
-            className="btn-3d-secondary min-h-[64px] px-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-3d-secondary min-h-[76px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[26px] sm:text-[28px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer"
           >
-            <FileSpreadsheet className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <FileSpreadsheet className="w-7 h-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{th.settings.exportCsvBtn}</span>
           </button>
 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="btn-3d-secondary min-h-[64px] px-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-3d-secondary min-h-[76px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[26px] sm:text-[28px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer"
           >
-            <Upload className="w-6 h-6 text-orange-600 dark:text-orange-400 shrink-0" />
+            <Upload className="w-7 h-7 text-orange-600 dark:text-orange-400 shrink-0" />
             <span>{th.settings.importBtn}</span>
           </button>
         </div>
@@ -371,8 +371,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           }}
         />
 
-        <div className="flex items-center gap-2.5 text-base sm:text-lg text-stone-600 dark:text-stone-300 pt-1">
-          <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <div className="flex items-start gap-2.5 text-[22px] sm:text-[26px] text-stone-600 dark:text-stone-300 pt-1 leading-snug">
+          <ShieldCheck className="w-7 h-7 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <span>
             {isStoragePersisted
               ? th.settings.storagePersistActive
