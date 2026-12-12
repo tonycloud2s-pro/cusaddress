@@ -237,23 +237,23 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           </div>
 
           <div className="relative">
-            <Search className="w-7 h-7 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-10 h-10 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="house-index-search"
               type="search"
               value={houseIndexQuery}
               onChange={(e) => setHouseIndexQuery(e.target.value)}
               placeholder={th.form.indexPlaceholder}
-              className="w-full min-h-[76px] pl-14 pr-14 py-3.5 rounded-xl bg-white dark:bg-stone-950 border border-orange-200 dark:border-stone-700 text-[28px] sm:text-[32px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              className="w-full min-h-[132px] sm:min-h-[152px] pl-16 sm:pl-20 pr-18 sm:pr-20 py-5 rounded-2xl bg-white dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[44px] sm:text-[58px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[24px] sm:placeholder:text-[30px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
             />
             {houseIndexQuery && (
               <button
                 type="button"
                 onClick={() => setHouseIndexQuery('')}
                 aria-label={th.search.clear}
-                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[52px] min-w-[52px] rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[72px] min-w-[60px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
               >
-                <X className="w-7 h-7" />
+                <X className="w-10 h-10" />
               </button>
             )}
           </div>

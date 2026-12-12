@@ -664,7 +664,7 @@ export default function App() {
                 <div className="lg:col-span-7 space-y-4">
                   {/* Always-visible big Search Bar */}
                   <div className="relative">
-                    <Search className="w-8 h-8 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-10 h-10 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       ref={searchInputRef}
                       type="search"
@@ -672,7 +672,7 @@ export default function App() {
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder={th.search.placeholder}
                       aria-label={th.search.placeholder}
-                      className="w-full min-h-[84px] pl-14 pr-16 py-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[28px] sm:text-[34px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                      className="w-full min-h-[144px] sm:min-h-[168px] pl-16 sm:pl-20 pr-18 sm:pr-22 py-6 rounded-3xl bg-white dark:bg-stone-900 border-2 border-orange-300 dark:border-stone-700 text-[48px] sm:text-[64px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[26px] sm:placeholder:text-[34px] placeholder:font-bold placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
                     />
                     {searchInput && (
                       <button
@@ -683,9 +683,9 @@ export default function App() {
                           searchInputRef.current?.focus();
                         }}
                         aria-label={th.search.clear}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[58px] min-w-[58px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                        className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[76px] min-w-[64px] sm:min-h-[92px] sm:min-w-[80px] rounded-2xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
                       >
-                        <X className="w-8 h-8" />
+                        <X className="w-10 h-10 sm:w-12 sm:h-12" />
                       </button>
                     )}
                   </div>
