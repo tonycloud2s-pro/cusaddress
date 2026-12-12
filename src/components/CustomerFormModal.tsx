@@ -8,7 +8,7 @@ import {
 import { th } from '../i18n/th';
 import type { Customer, CustomerInput } from '../types';
 
-const DEFAULT_NEW_CUSTOMER_NOTE = '.\n.\n.';
+const DEFAULT_NEW_CUSTOMER_NOTE = '.';
 
 interface DuplicateMatch {
   customer: Customer;
