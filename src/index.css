@@ -6,7 +6,7 @@
     font-family: 'Noto Sans Thai', 'Sarabun', 'Sukhumvit Set', 'Thonburi', system-ui, -apple-system, sans-serif;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    font-size: 17px;
+    font-size: 21px;
     width: 100%;
     min-height: 100dvh;
     overflow-x: clip;
@@ -14,7 +14,7 @@
 
   @media (min-width: 640px) {
     html {
-      font-size: 16.5px;
+      font-size: 19px;
     }
   }
 

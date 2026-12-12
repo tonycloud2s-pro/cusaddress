@@ -38,23 +38,23 @@ export const OrderNoteModal: React.FC<OrderNoteModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800">
+      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
+            <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
               {th.orderNoteModal.title}
             </h3>
-            <p className="text-base text-stone-600 dark:text-stone-300 mt-0.5">
+            <p className="text-lg text-stone-600 dark:text-stone-300 mt-1">
               {customer.name} · {th.orderNoteModal.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
             aria-label={th.orderNoteModal.cancelBtn}
           >
-            <X className="w-6 h-6" />
+            <X className="w-7 h-7" />
           </button>
         </div>
 
@@ -64,7 +64,7 @@ export const OrderNoteModal: React.FC<OrderNoteModalProps> = ({
           onChange={(e) => setOrderNote(e.target.value)}
           placeholder={th.orderNoteModal.placeholder}
           autoFocus
-          className="mt-4 w-full min-h-[54px] px-4 py-3 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-lg text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+          className="mt-4 w-full min-h-[64px] px-4 py-3.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-xl font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
         />
 
         {/* Interactive quick-fill buttons */}
@@ -74,26 +74,26 @@ export const OrderNoteModal: React.FC<OrderNoteModalProps> = ({
               key={tag}
               type="button"
               onClick={() => appendTag(tag)}
-              className="min-h-[42px] px-3.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-orange-100 dark:hover:bg-orange-950/50 border border-stone-200 dark:border-stone-700 text-sm font-bold text-stone-700 dark:text-stone-200 cursor-pointer transition-colors"
+              className="min-h-[48px] px-4 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-orange-100 dark:hover:bg-orange-950/50 border border-stone-200 dark:border-stone-700 text-base font-bold text-stone-700 dark:text-stone-200 cursor-pointer transition-colors"
             >
               + {tag}
             </button>
           ))}
         </div>
 
-        <div className="mt-5 flex flex-col gap-2.5">
+        <div className="mt-5 flex flex-col gap-3">
           <button
             type="button"
             onClick={() => onConfirm(orderNote.trim())}
-            className="btn-3d-primary w-full min-h-[56px] rounded-2xl text-white font-extrabold text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-3d-primary w-full min-h-[64px] rounded-2xl text-white font-extrabold text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer"
           >
-            <Printer className="w-6 h-6 shrink-0" />
+            <Printer className="w-7 h-7 shrink-0" />
             <span>{th.orderNoteModal.printNowBtn}</span>
           </button>
           <button
             type="button"
             onClick={() => onConfirm('')}
-            className="btn-3d-secondary w-full min-h-[50px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-bold text-base cursor-pointer"
+            className="btn-3d-secondary w-full min-h-[58px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-bold text-lg cursor-pointer"
           >
             {th.orderNoteModal.printWithoutNoteBtn}
           </button>
@@ -117,16 +117,16 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
 }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800">
+      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800">
         <div className="flex items-start gap-3">
           <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-            <Trash2 className="w-6 h-6" />
+            <Trash2 className="w-7 h-7" />
           </div>
           <div>
-            <h3 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
+            <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
               {th.deleteModal.title}
             </h3>
-            <p className="mt-1.5 text-base text-stone-600 dark:text-stone-300 leading-relaxed">
+            <p className="mt-2 text-lg text-stone-600 dark:text-stone-300 leading-relaxed">
               {th.deleteModal.message(customer.name)}
             </p>
           </div>
@@ -136,14 +136,14 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="btn-3d-secondary flex-1 min-h-[52px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-base cursor-pointer"
+            className="btn-3d-secondary flex-1 min-h-[60px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-xl cursor-pointer"
           >
             {th.deleteModal.cancelBtn}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 min-h-[52px] rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-base shadow-[0_4px_0_0_#991b1b] active:translate-y-0.5 cursor-pointer"
+            className="flex-1 min-h-[60px] rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xl shadow-[0_4px_0_0_#991b1b] active:translate-y-0.5 cursor-pointer"
           >
             {th.deleteModal.confirmBtn}
           </button>
@@ -186,21 +186,21 @@ export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800 my-auto max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800 my-auto max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-6 h-6" />
+              <AlertTriangle className="w-7 h-7" />
             </div>
             <div>
-              <h3 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
+              <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
                 {th.printFlow.fallbackTitle}
               </h3>
-              <p className="mt-1 text-base text-stone-600 dark:text-stone-300 leading-relaxed">
+              <p className="mt-1.5 text-lg text-stone-600 dark:text-stone-300 leading-relaxed">
                 {reasonText}
               </p>
               {detailMessage && (
-                <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                <p className="mt-1 text-base text-stone-500 dark:text-stone-400">
                   ({detailMessage})
                 </p>
               )}
@@ -210,10 +210,10 @@ export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer shrink-0"
+            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer shrink-0"
             aria-label={th.printFlow.closeBtn}
           >
-            <X className="w-6 h-6" />
+            <X className="w-7 h-7" />
           </button>
         </div>
 
@@ -221,14 +221,14 @@ export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
           <SlipPreview customer={customer} settings={settings} orderNote={orderNote} compact />
         </div>
 
-        <div className="mt-5 flex flex-col gap-2.5">
+        <div className="mt-5 flex flex-col gap-3">
           {reasonType !== 'unsupported' && (
             <button
               type="button"
               onClick={onRetryBluetooth}
-              className="btn-3d-primary w-full min-h-[54px] rounded-2xl text-white font-extrabold text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="btn-3d-primary w-full min-h-[62px] rounded-2xl text-white font-extrabold text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer"
             >
-              <Bluetooth className="w-5 h-5 shrink-0" />
+              <Bluetooth className="w-6 h-6 shrink-0" />
               <span>{th.printFlow.retryConnectBtn}</span>
             </button>
           )}
@@ -236,18 +236,18 @@ export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
           <button
             type="button"
             onClick={onShareImage}
-            className="btn-3d-secondary w-full min-h-[54px] rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-200 font-extrabold text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-3d-secondary w-full min-h-[60px] rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-200 font-extrabold text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer"
           >
-            <Share2 className="w-5 h-5 shrink-0" />
+            <Share2 className="w-6 h-6 shrink-0" />
             <span>{th.printFlow.shareImageBtn}</span>
           </button>
 
           <button
             type="button"
             onClick={onSystemPrint}
-            className="btn-3d-secondary w-full min-h-[52px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-3d-secondary w-full min-h-[58px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-lg inline-flex items-center justify-center gap-2.5 cursor-pointer"
           >
-            <FileDown className="w-5 h-5 shrink-0" />
+            <FileDown className="w-6 h-6 shrink-0" />
             <span>{th.printFlow.systemPrintBtn}</span>
           </button>
         </div>
@@ -276,20 +276,20 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
 }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800">
+      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800">
         <div className="flex items-start gap-3">
           <div className="w-12 h-12 rounded-2xl bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
-            <FileSpreadsheet className="w-6 h-6" />
+            <FileSpreadsheet className="w-7 h-7" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
+            <h3 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
               {th.settings.restoreModalTitle}
             </h3>
-            <p className="text-sm text-stone-500 dark:text-stone-400 truncate mt-0.5">{filename}</p>
+            <p className="text-base text-stone-500 dark:text-stone-400 truncate mt-0.5">{filename}</p>
           </div>
         </div>
 
-        <p className="mt-4 text-base font-semibold text-stone-800 dark:text-stone-200 bg-stone-100 dark:bg-stone-800/70 rounded-2xl p-4 leading-relaxed tabular-nums">
+        <p className="mt-4 text-lg font-bold text-stone-800 dark:text-stone-200 bg-stone-100 dark:bg-stone-800/70 rounded-2xl p-4 leading-relaxed tabular-nums">
           {th.settings.restoreSummary(
             analysis.totalInFile,
             analysis.addedCount,
@@ -298,29 +298,29 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
           )}
         </p>
 
-        <div className="mt-4 space-y-2.5">
-          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-stone-200 dark:border-stone-700 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50">
+        <div className="mt-4 space-y-3">
+          <label className="flex items-start gap-3 p-4 rounded-2xl border border-stone-200 dark:border-stone-700 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50">
             <input
               type="radio"
               name="restore-mode"
               checked={mode === 'merge'}
               onChange={() => onModeChange('merge')}
-              className="mt-1 accent-orange-600 w-5 h-5"
+              className="mt-1 accent-orange-600 w-6 h-6 shrink-0"
             />
-            <span className="text-base font-semibold text-stone-800 dark:text-stone-200">
+            <span className="text-lg font-bold text-stone-800 dark:text-stone-200">
               {th.settings.restoreModeMerge}
             </span>
           </label>
 
-          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-stone-200 dark:border-stone-700 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50">
+          <label className="flex items-start gap-3 p-4 rounded-2xl border border-stone-200 dark:border-stone-700 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50">
             <input
               type="radio"
               name="restore-mode"
               checked={mode === 'replace'}
               onChange={() => onModeChange('replace')}
-              className="mt-1 accent-red-600 w-5 h-5"
+              className="mt-1 accent-red-600 w-6 h-6 shrink-0"
             />
-            <span className="text-base font-semibold text-red-700 dark:text-red-300">
+            <span className="text-lg font-bold text-red-700 dark:text-red-300">
               {th.settings.restoreModeReplace}
             </span>
           </label>
@@ -330,14 +330,14 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="btn-3d-secondary flex-1 min-h-[52px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-base cursor-pointer"
+            className="btn-3d-secondary flex-1 min-h-[60px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-xl cursor-pointer"
           >
             {th.form.cancelBtn}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="btn-3d-primary flex-1 min-h-[52px] rounded-2xl text-white font-bold text-base cursor-pointer"
+            className="btn-3d-primary flex-1 min-h-[60px] rounded-2xl text-white font-extrabold text-xl cursor-pointer"
           >
             {th.settings.restoreConfirmBtn}
           </button>
