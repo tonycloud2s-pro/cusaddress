@@ -35,6 +35,8 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
       active = false;
     };
   }, [
+    customer.houseNumber,
+    customer.villageName,
     customer.name,
     customer.address,
     customer.phone,

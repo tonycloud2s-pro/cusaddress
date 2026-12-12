@@ -1,4 +1,5 @@
 import React from 'react';
+import { extractAddressParts } from '../db/customerDb';
 import type { AppSettings, Customer } from '../types';
 
 interface ThermalPrintSheetProps {
@@ -17,12 +18,18 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
 }) => {
   if (!customer) return null;
 
+  const parts = extractAddressParts(customer);
+  const houseNumber = parts.houseNumber.trim();
+  const villageName = parts.villageName.trim();
+  const fallbackAddress = !houseNumber && !villageName ? customer.address.trim() : '';
+
   return (
     <div id="thermal-print-fallback" className="hidden bg-white text-black">
       <div
         style={{
           maxWidth: settings.paperWidth === 80 ? '80mm' : '58mm',
           margin: '0 auto',
+          paddingBottom: '48px',
           fontFamily: "'Noto Sans Thai', 'Sarabun', sans-serif",
           color: '#000000',
         }}
@@ -42,21 +49,39 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
           </div>
         )}
 
-        <div style={{ fontSize: '26pt', fontWeight: 800, lineHeight: 1.2, marginBottom: '8px' }}>
-          {customer.name}
-        </div>
+        {(houseNumber || fallbackAddress) && (
+          <div
+            style={{
+              fontSize: '30pt',
+              fontWeight: 800,
+              lineHeight: 1.2,
+              whiteSpace: 'pre-line',
+              marginBottom: '6px',
+            }}
+          >
+            {houseNumber || fallbackAddress}
+          </div>
+        )}
 
-        <div
-          style={{
-            fontSize: '30pt',
-            fontWeight: 800,
-            lineHeight: 1.25,
-            whiteSpace: 'pre-line',
-            marginBottom: '10px',
-          }}
-        >
-          {customer.address}
-        </div>
+        {villageName && (
+          <div
+            style={{
+              fontSize: '25pt',
+              fontWeight: 800,
+              lineHeight: 1.25,
+              whiteSpace: 'pre-line',
+              marginBottom: '8px',
+            }}
+          >
+            {villageName}
+          </div>
+        )}
+
+        {customer.name.trim() && (
+          <div style={{ fontSize: '24pt', fontWeight: 800, lineHeight: 1.25, marginBottom: '8px' }}>
+            {customer.name.trim()}
+          </div>
+        )}
 
         {settings.printPhone && customer.phone.trim() && (
           <div style={{ fontSize: '20pt', fontWeight: 700, marginBottom: '10px' }}>

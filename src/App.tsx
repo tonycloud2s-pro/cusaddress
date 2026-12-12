@@ -325,7 +325,7 @@ export default function App() {
 
         const bytes = canvasToEscPosRaster(canvas, {
           autoCut: settings.autoCut,
-          feedLines: 4,
+          feedLines: 7,
         });
 
         await blePrinter.sendBytes(bytes);
@@ -363,8 +363,10 @@ export default function App() {
   const handleTestPrint = useCallback(() => {
     const testCustomer: Customer = {
       id: 'test-print',
+      houseNumber: '99/123 ซอย 5',
+      villageName: 'หมู่บ้านตัวอย่าง เฟส 1',
       name: 'ทดสอบเครื่องพิมพ์ (Test)',
-      address: '99/123 ซอย 5 เฟส 1\nบ้านตัวอย่าง ภาษาไทยชัดเจน',
+      address: '99/123 ซอย 5\nหมู่บ้านตัวอย่าง เฟส 1',
       phone: '081-234-5678',
       note: 'วางหน้าประตูได้เลย',
       createdAt: Date.now(),

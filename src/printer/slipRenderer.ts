@@ -1,3 +1,4 @@
+import { extractAddressParts } from '../db/customerDb';
 import type { AppSettings, PrintSlipOptions } from '../types';
 
 const FONT_STACK = `'Noto Sans Thai', 'Sarabun', 'Sukhumvit Set', 'Thonburi', sans-serif`;
@@ -194,16 +195,33 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
     pushLine(2, false);
   }
 
-  // 2. Customer Name (Extra Large, Bold: ~48-56px base)
-  pushTextBlock(customer.name, 46 * scale, 800, 1.24, 'left');
-  pushSpacer(10);
+  // Extract customer fields in requested print order:
+  // 1.1 บ้านเลขที่ -> 1.2 ชื่อโครงการ -> 1.3 ชื่อลูกค้า -> 1.4 เบอร์โทร (ถ้ามี)
+  const parts = extractAddressParts(customer);
+  const houseNumber = parts.houseNumber.trim();
+  const villageName = parts.villageName.trim();
+  const fallbackAddress = !houseNumber && !villageName ? customer.address.trim() : '';
 
-  // 3. Delivery Address (Largest text on slip: ~56-72px base, Bold, multi-line)
-  pushTextBlock(customer.address, 56 * scale, 800, 1.22, 'left');
+  // 1.1 House Number (Largest text on slip: ~56-70px base, Extra Bold)
+  if (houseNumber || fallbackAddress) {
+    pushTextBlock(houseNumber || fallbackAddress, 56 * scale, 800, 1.2, 'left');
+  }
 
-  // 4. Phone Number (Large: ~40px base)
+  // 1.2 Village / Project Name (~46px base, Bold)
+  if (villageName) {
+    pushSpacer(6);
+    pushTextBlock(villageName, 46 * scale, 800, 1.24, 'left');
+  }
+
+  // 1.3 Customer Name (~44px base, Bold)
+  if (customer.name.trim()) {
+    pushSpacer(10);
+    pushTextBlock(customer.name.trim(), 44 * scale, 800, 1.24, 'left');
+  }
+
+  // 1.4 Phone Number (if enabled and present: ~38px base)
   if (settings.printPhone && customer.phone.trim()) {
-    pushSpacer(12);
+    pushSpacer(10);
     pushTextBlock(`โทร: ${customer.phone.trim()}`, 38 * scale, 700, 1.25, 'left');
   }
 
@@ -280,8 +298,10 @@ export async function renderTestSlipCanvas(settings: AppSettings): Promise<HTMLC
   return renderSlipCanvas({
     customer: {
       id: 'test-print',
+      houseNumber: '99/123 ซอย 5',
+      villageName: 'หมู่บ้านตัวอย่าง เฟส 1',
       name: 'ทดสอบเครื่องพิมพ์ (Test)',
-      address: '99/123 ซอย 5 เฟส 1\nบ้านตัวอย่าง ภาษาไทยชัดเจน',
+      address: '99/123 ซอย 5\nหมู่บ้านตัวอย่าง เฟส 1',
       phone: '081-234-5678',
       note: 'วางหน้าประตูได้เลย',
       createdAt: Date.now(),

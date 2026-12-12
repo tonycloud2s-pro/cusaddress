@@ -12,7 +12,7 @@ export function canvasToEscPosRaster(
   canvas: HTMLCanvasElement,
   options: EscPosOptions = {}
 ): Uint8Array {
-  const { threshold = 175, feedLines = 4, autoCut = true } = options;
+  const { threshold = 175, feedLines = 7, autoCut = true } = options;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {

@@ -56,8 +56,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const previewCustomer = useMemo<Customer>(
     () => ({
       id: 'preview-sample',
+      houseNumber: '128/45 ซอย 7',
+      villageName: 'หมู่บ้านพฤกษา เฟส 2 (หลังสีครีม รั้วขาว)',
       name: 'พี่ฝน บ้านหลังมุม',
-      address: '128/45 ซอย 7\nเฟส 2 (หลังสีครีม รั้วขาว)',
+      address: '128/45 ซอย 7\nหมู่บ้านพฤกษา เฟส 2 (หลังสีครีม รั้วขาว)',
       phone: '081-452-8891',
       note: 'แขวนหน้าประตูรั้วได้เลย ไม่ต้องกดกริ่ง',
       createdAt: Date.now(),
