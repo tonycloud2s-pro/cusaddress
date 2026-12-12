@@ -320,7 +320,7 @@ export async function renderTestSlipCanvas(settings: AppSettings): Promise<HTMLC
 }
 
 /**
- * Render a GrabFood order slip ("GrabFood" + extra-large "GF-XXX") with 1-line bottom tear clearance.
+ * Render a GrabFood order slip ("GrabFood" + extra-large "GF-XXX") with 1-line top & bottom clearance.
  */
 export async function renderGrabOrderSlipCanvas(
   rawOrderCode: string,
@@ -365,13 +365,14 @@ export async function renderGrabOrderSlipCanvas(
   const orderFont = `800 ${orderFontSize}px ${FONT_STACK}`;
   const orderHeight = Math.round(orderFontSize * 1.15);
 
-  const topPad = 14;
+  // Guaranteed 1-line top blank space (~12mm on 58mm, ~15mm on 80mm) and 1-line bottom tear clearance
+  const topBlankMargin = Math.round(96 * widthFactor);
   const gapY = Math.round(10 * widthFactor);
   const bottomBlankMargin = Math.round(100 * widthFactor);
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
-  canvas.height = Math.ceil(topPad + headerHeight + gapY + orderHeight + bottomBlankMargin);
+  canvas.height = Math.ceil(topBlankMargin + headerHeight + gapY + orderHeight + bottomBlankMargin);
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -382,16 +383,19 @@ export async function renderGrabOrderSlipCanvas(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Line 1: GrabFood
   ctx.fillStyle = '#000000';
+  // Tiny 2x2px anchor dot at top prevents printer firmware from stripping leading white raster rows
+  ctx.fillRect(paddingX, 0, 2, 2);
+
+  // Line 1: GrabFood
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   ctx.font = headerFont;
-  ctx.fillText('GrabFood', paddingX, topPad);
+  ctx.fillText('GrabFood', paddingX, topBlankMargin);
 
   // Line 2: GF-<order>
   ctx.font = orderFont;
-  ctx.fillText(orderCode, paddingX, topPad + headerHeight + gapY);
+  ctx.fillText(orderCode, paddingX, topBlankMargin + headerHeight + gapY);
 
   // Tiny 2x2px anchor dot at bottom prevents firmware from trimming trailing blank feed
   ctx.fillRect(paddingX, canvas.height - 2, 2, 2);

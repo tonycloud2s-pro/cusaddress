@@ -34,6 +34,12 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
             color: '#000000',
           }}
         >
+          {/* 1-line explicit blank space at top so text does not touch upper paper edge */}
+          <div aria-hidden="true" style={{ fontSize: '18pt', lineHeight: 1.5, userSelect: 'none' }}>
+            <div style={{ fontSize: '4pt', lineHeight: 1 }}>.</div>
+            <div>&nbsp;</div>
+          </div>
+
           <div style={{ fontSize: '20pt', fontWeight: 700, lineHeight: 1.2, marginBottom: '6px' }}>
             GrabFood
           </div>
