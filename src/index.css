@@ -2,13 +2,29 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
-  :root {
+  html {
     font-family: 'Noto Sans Thai', 'Sarabun', 'Sukhumvit Set', 'Thonburi', system-ui, -apple-system, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    font-size: 17px;
+    width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
   }
 
-  body {
+  @media (min-width: 640px) {
+    html {
+      font-size: 16.5px;
+    }
+  }
+
+  body,
+  #root {
     font-family: 'Noto Sans Thai', 'Sarabun', 'Sukhumvit Set', 'Thonburi', system-ui, -apple-system, sans-serif;
     overscroll-behavior-y: contain;
+    width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
   }
 }
 
