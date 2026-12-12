@@ -228,6 +228,18 @@ export const th = {
     hoursAgo: (h: number) => `${h} ชม. ที่แล้ว`,
     daysAgo: (d: number) => `${d} วันที่แล้ว`,
   },
+
+  grabFood: {
+    title: 'GrabFood',
+    subtitle: 'พิมพ์ใบเลขออเดอร์',
+    prefix: 'GF-',
+    placeholder: 'เลข order',
+    printBtn: 'พิมพ์',
+    clearBtn: 'ลบ',
+    emptyOrderToast: 'กรุณาใส่เลขที่ออเดอร์ก่อนสั่งพิมพ์',
+    printedToast: (code: string) => `ส่งพิมพ์ใบออเดอร์ ${code} เรียบร้อย`,
+    lastPrintedLabel: (code: string) => `พิมพ์ล่าสุด: ${code}`,
+  },
 } as const;
 
 export type TranslationDict = typeof th;

@@ -38,7 +38,7 @@ type StatusListener = (snapshot: PrinterStatusSnapshot) => void;
 
 const CHUNK_SIZE = 128;
 const CHUNK_DELAY_MS = 18;
-const RECONNECT_BACKOFF_MS = [1200, 2500, 5000, 10000, 15000];
+const RECONNECT_BACKOFF_MS = [800, 1800, 3500, 6000, 10000];
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,6 +50,7 @@ class BleThermalPrinterManager {
   private state: PrinterConnectionState = 'disconnected';
   private listeners = new Set<StatusListener>();
   private lastKnownDeviceId: string | null = null;
+  private lastKnownDeviceName: string | null = null;
   private manualDisconnect = false;
   private reconnectingPromise: Promise<{ id: string; name: string } | null> | null = null;
   private reconnectTimer: number | null = null;
@@ -66,11 +67,16 @@ class BleThermalPrinterManager {
     return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
   }
 
+  setRememberedDevice(deviceId: string | null, deviceName?: string | null): void {
+    if (deviceId) this.lastKnownDeviceId = deviceId;
+    if (deviceName) this.lastKnownDeviceName = deviceName;
+  }
+
   getSnapshot(): PrinterStatusSnapshot {
     return {
       state: this.state,
       deviceId: this.device?.id ?? this.lastKnownDeviceId,
-      deviceName: this.device?.name ?? null,
+      deviceName: this.device?.name ?? this.lastKnownDeviceName,
     };
   }
 
@@ -121,7 +127,9 @@ class BleThermalPrinterManager {
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.manualDisconnect && !this.isConnected()) {
-        void this.tryAutoReconnect(this.lastKnownDeviceId);
+        void this.tryAutoReconnect(this.lastKnownDeviceId, {
+          deviceName: this.lastKnownDeviceName,
+        });
       }
     }, waitMs);
   }
@@ -137,7 +145,10 @@ class BleThermalPrinterManager {
     this.watchedDevices.add(device);
     device.addEventListener('advertisementreceived', () => {
       if (!this.manualDisconnect && !this.isConnected()) {
-        void this.tryAutoReconnect(device.id, { force: true });
+        void this.tryAutoReconnect(device.id, {
+          force: true,
+          deviceName: device.name ?? this.lastKnownDeviceName,
+        });
       }
     });
 
@@ -157,7 +168,7 @@ class BleThermalPrinterManager {
         this.armAdvertisementWatcher(this.device);
       }
       this.reconnectAttempts = 0;
-      this.scheduleAutoReconnect(800);
+      this.scheduleAutoReconnect(600);
     }
   };
 
@@ -198,6 +209,9 @@ class BleThermalPrinterManager {
 
     this.device = device;
     this.lastKnownDeviceId = device.id;
+    if (device.name) {
+      this.lastKnownDeviceName = device.name;
+    }
     this.manualDisconnect = false;
     this.reconnectAttempts = 0;
     this.clearReconnectTimer();
@@ -208,6 +222,22 @@ class BleThermalPrinterManager {
       id: device.id,
       name: device.name || 'เครื่องพิมพ์บลูทูธ',
     };
+  }
+
+  private async connectWithTimeout(
+    device: BluetoothDevice,
+    timeoutMs: number
+  ): Promise<{ id: string; name: string } | null> {
+    this.armAdvertisementWatcher(device);
+    try {
+      const res = await Promise.race([
+        this.connectToDevice(device),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+      ]);
+      return res;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -243,15 +273,18 @@ class BleThermalPrinterManager {
   }
 
   /**
-   * Attempt silent auto-reconnect to the remembered/permitted printer.
-   * Safe to call repeatedly on app open, tab focus, or after GATT drop.
+   * Attempt silent auto-reconnect immediately on app open, tab focus, or after GATT drop.
+   * Matches by remembered device ID, remembered device name, or any permitted printer handle.
    */
   async tryAutoReconnect(
     lastDeviceId?: string | null,
-    options: { force?: boolean } = {}
+    options: { force?: boolean; deviceName?: string | null } = {}
   ): Promise<{ id: string; name: string } | null> {
     if (lastDeviceId) {
       this.lastKnownDeviceId = lastDeviceId;
+    }
+    if (options.deviceName) {
+      this.lastKnownDeviceName = options.deviceName;
     }
 
     if (this.isConnected() && this.device) {
@@ -275,22 +308,14 @@ class BleThermalPrinterManager {
 
     this.reconnectingPromise = (async () => {
       try {
-        // 1. Try cached BluetoothDevice instance first (works immediately after idle GATT drop)
+        // 1. Try in-memory cached BluetoothDevice instance first
         if (this.device) {
           this.setState('reconnecting');
-          try {
-            const direct = await Promise.race([
-              this.connectToDevice(this.device),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
-            ]);
-            if (direct) return direct;
-          } catch {
-            // Fall through to getDevices() lookup
-          }
-          this.armAdvertisementWatcher(this.device);
+          const direct = await this.connectWithTimeout(this.device, 7000);
+          if (direct) return direct;
         }
 
-        // 2. Look up previously permitted devices via navigator.bluetooth.getDevices()
+        // 2. Look up all previously permitted devices via navigator.bluetooth.getDevices()
         const bt = navigator.bluetooth as Bluetooth & {
           getDevices?: () => Promise<BluetoothDevice[]>;
         };
@@ -300,33 +325,51 @@ class BleThermalPrinterManager {
         }
 
         const devices = await bt.getDevices();
-        const targetId = lastDeviceId || this.lastKnownDeviceId || this.device?.id || null;
-        const target =
-          (targetId ? devices.find((d) => d.id === targetId) : undefined) ??
-          (devices.length === 1 ? devices[0] : undefined);
-
-        if (!target) {
+        if (devices.length === 0) {
           this.setState('disconnected');
           return null;
+        }
+
+        const targetId = this.lastKnownDeviceId || lastDeviceId || this.device?.id || null;
+        const targetName = (this.lastKnownDeviceName || options.deviceName || '').trim().toLowerCase();
+
+        // Build ordered unique candidate list: exact ID -> exact name -> other permitted devices
+        const candidates: BluetoothDevice[] = [];
+        const addCandidate = (d?: BluetoothDevice) => {
+          if (d && !candidates.includes(d)) {
+            candidates.push(d);
+          }
+        };
+
+        if (targetId) {
+          addCandidate(devices.find((d) => d.id === targetId));
+        }
+        if (targetName) {
+          addCandidate(devices.find((d) => (d.name ?? '').trim().toLowerCase() === targetName));
+        }
+        for (const d of [...devices].reverse()) {
+          addCandidate(d);
+        }
+
+        // Arm advertisement watchers on all known devices immediately so Chrome wakes BLE scan cache
+        for (const candidate of candidates) {
+          this.armAdvertisementWatcher(candidate);
         }
 
         this.setState('reconnecting');
-        const result = await Promise.race([
-          this.connectToDevice(target),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 5500)),
-        ]);
-
-        if (!result) {
-          this.armAdvertisementWatcher(target);
-          this.setState('disconnected');
-          this.reconnectAttempts += 1;
-          if (!this.manualDisconnect) {
-            this.scheduleAutoReconnect();
+        for (const candidate of candidates) {
+          const result = await this.connectWithTimeout(candidate, 7000);
+          if (result) {
+            return result;
           }
-          return null;
         }
 
-        return result;
+        this.setState('disconnected');
+        this.reconnectAttempts += 1;
+        if (!this.manualDisconnect) {
+          this.scheduleAutoReconnect();
+        }
+        return null;
       } catch {
         this.setState('disconnected');
         this.reconnectAttempts += 1;
@@ -345,9 +388,15 @@ class BleThermalPrinterManager {
   /**
    * Ensure connection right before printing (silently reconnects if GATT slept).
    */
-  async ensureConnected(lastDeviceId?: string | null): Promise<boolean> {
+  async ensureConnected(
+    lastDeviceId?: string | null,
+    lastDeviceName?: string | null
+  ): Promise<boolean> {
     if (this.isConnected()) return true;
-    const res = await this.tryAutoReconnect(lastDeviceId, { force: true });
+    const res = await this.tryAutoReconnect(lastDeviceId, {
+      force: true,
+      deviceName: lastDeviceName,
+    });
     return Boolean(res && this.isConnected());
   }
 

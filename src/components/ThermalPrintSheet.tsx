@@ -3,7 +3,8 @@ import { extractAddressParts } from '../db/customerDb';
 import type { AppSettings, Customer } from '../types';
 
 interface ThermalPrintSheetProps {
-  customer: Customer | null;
+  customer?: Customer | null;
+  grabOrderCode?: string;
   settings: AppSettings;
   orderNote?: string;
 }
@@ -13,9 +14,43 @@ interface ThermalPrintSheetProps {
  */
 export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
   customer,
+  grabOrderCode,
   settings,
   orderNote,
 }) => {
+  if (!customer && !grabOrderCode) return null;
+
+  if (grabOrderCode) {
+    const trimmed = grabOrderCode.trim();
+    const formattedCode = /^gf-/i.test(trimmed) ? `GF-${trimmed.slice(3)}` : `GF-${trimmed}`;
+    return (
+      <div id="thermal-print-fallback" className="hidden bg-white text-black">
+        <div
+          style={{
+            maxWidth: settings.paperWidth === 80 ? '80mm' : '58mm',
+            margin: '0 auto',
+            paddingBottom: '12px',
+            fontFamily: "'Noto Sans Thai', 'Sarabun', sans-serif",
+            color: '#000000',
+          }}
+        >
+          <div style={{ fontSize: '20pt', fontWeight: 700, lineHeight: 1.2, marginBottom: '6px' }}>
+            GrabFood
+          </div>
+          <div style={{ fontSize: '42pt', fontWeight: 800, lineHeight: 1.15 }}>
+            {formattedCode}
+          </div>
+
+          {/* 1-line explicit blank space at the end for tear/cut clearance */}
+          <div aria-hidden="true" style={{ fontSize: '18pt', lineHeight: 1.5, userSelect: 'none' }}>
+            <div>&nbsp;</div>
+            <div style={{ fontSize: '4pt', lineHeight: 1 }}>.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!customer) return null;
 
   const parts = extractAddressParts(customer);
@@ -118,13 +153,8 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
           </div>
         )}
 
-        {/* Generous explicit blank space at the end for tear/cut clearance */}
+        {/* 1-line explicit blank space at the end for tear/cut clearance */}
         <div aria-hidden="true" style={{ fontSize: '18pt', lineHeight: 1.5, userSelect: 'none' }}>
-          <div>&nbsp;</div>
-          <div>&nbsp;</div>
-          <div>&nbsp;</div>
-          <div>&nbsp;</div>
-          <div>&nbsp;</div>
           <div>&nbsp;</div>
           <div style={{ fontSize: '4pt', lineHeight: 1 }}>.</div>
         </div>

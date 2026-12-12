@@ -3,7 +3,6 @@ import { AlertTriangle, Check, Eye, Pencil, Printer, X } from 'lucide-react';
 import {
   extractAddressParts,
   normalizeForSearch,
-  normalizePhone,
 } from '../db/customerDb';
 import { th } from '../i18n/th';
 import type { Customer, CustomerInput } from '../types';
@@ -81,14 +80,12 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const findDuplicateMatches = useMemo(() => {
     return (
       targetHouse: string,
-      targetVillage: string,
-      targetName: string,
-      targetPhone: string
+      targetVillage: string
     ): DuplicateMatch[] => {
       const qHouse = normalizeForSearch(targetHouse);
       const qVillage = normalizeForSearch(targetVillage);
-      const qName = normalizeForSearch(targetName);
-      const qPhone = normalizePhone(targetPhone);
+
+      if (!qHouse) return [];
 
       const matches: DuplicateMatch[] = [];
 
@@ -98,47 +95,29 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         const parts = extractAddressParts(c);
         const cHouse = normalizeForSearch(parts.houseNumber);
         const cVillage = normalizeForSearch(parts.villageName);
-        const cName = normalizeForSearch(c.name);
-        const cPhone = normalizePhone(c.phone);
 
-        const reasons: string[] = [];
-
-        // Check house number match (same village or village not specified)
+        // Check duplicate strictly by house number (with compatible village/project if both provided)
         const villageCompatible =
           !qVillage || !cVillage || cVillage.includes(qVillage) || qVillage.includes(cVillage);
-        if (qHouse && cHouse === qHouse && villageCompatible) {
-          reasons.push(th.form.duplicateReasonHouse);
-        }
-
-        // Check phone match
-        if (qPhone.length >= 6 && cPhone === qPhone) {
-          reasons.push(th.form.duplicateReasonPhone);
-        }
-
-        // Check exact customer name match
-        if (qName && cName === qName) {
-          reasons.push(th.form.duplicateReasonName);
-        }
-
-        if (reasons.length > 0) {
-          matches.push({ customer: c, reasons });
+        if (cHouse === qHouse && villageCompatible) {
+          matches.push({ customer: c, reasons: [th.form.duplicateReasonHouse] });
         }
       }
 
-      return matches.sort((a, b) => b.reasons.length - a.reasons.length);
+      return matches;
     };
   }, [existingCustomers, initialCustomer?.id]);
 
-  // Live duplicate preview while typing
+  // Live duplicate preview while typing house number
   const liveDuplicates = useMemo(
-    () => findDuplicateMatches(houseNumber, villageName, name, phone),
-    [findDuplicateMatches, houseNumber, villageName, name, phone]
+    () => findDuplicateMatches(houseNumber, villageName),
+    [findDuplicateMatches, houseNumber, villageName]
   );
 
   const handleSubmit = async (printAfterSave: boolean) => {
     if (!validate()) return;
 
-    const dups = findDuplicateMatches(houseNumber, villageName, name, phone);
+    const dups = findDuplicateMatches(houseNumber, villageName);
     if (dups.length > 0) {
       setPendingPrintAfter(printAfterSave);
       setDuplicateMatches(dups);

@@ -266,9 +266,8 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
     pushTextBlock(`ออเดอร์: ${cleanOrderNote}`, 35 * scale, 700, 1.28, 'left');
   }
 
-  // 7. Guaranteed generous bottom blank space (~37mm on 58mm, ~46mm on 80mm) so ~24mm clears
-  // the internal printhead-to-cutter gap even on printers that ignore ESC d line-feed commands.
-  const bottomBlankMargin = Math.round(300 * widthFactor);
+  // 7. Guaranteed 1-line bottom blank space (~12.5mm on 58mm, ~15.5mm on 80mm) for clean tear clearance
+  const bottomBlankMargin = Math.round(100 * widthFactor);
   totalHeight += bottomBlankMargin;
 
   const canvas = document.createElement('canvas');
@@ -318,6 +317,86 @@ export async function renderTestSlipCanvas(settings: AppSettings): Promise<HTMLC
     settings,
     orderNote: '2 กล่อง · จ่ายเงินแล้ว',
   });
+}
+
+/**
+ * Render a GrabFood order slip ("GrabFood" + extra-large "GF-XXX") with 1-line bottom tear clearance.
+ */
+export async function renderGrabOrderSlipCanvas(
+  rawOrderCode: string,
+  settings: AppSettings
+): Promise<HTMLCanvasElement> {
+  await waitForFonts();
+
+  const trimmed = rawOrderCode.trim();
+  const orderCode = /^gf-/i.test(trimmed)
+    ? `GF-${trimmed.slice(3)}`
+    : `GF-${trimmed}`;
+
+  const width = settings.paperWidth === 80 ? 576 : 384;
+  const widthFactor = width === 576 ? 1.24 : 1.0;
+  const scale = Math.max(0.75, Math.min(1.45, settings.fontScale || 1.0)) * widthFactor;
+
+  const paddingX = width === 576 ? 20 : 12;
+  const contentWidth = width - paddingX * 2;
+
+  const measureCanvas = document.createElement('canvas');
+  measureCanvas.width = width;
+  measureCanvas.height = 100;
+  const mCtx = measureCanvas.getContext('2d');
+  if (!mCtx) {
+    throw new Error('Cannot initialize 2D canvas context');
+  }
+
+  const headerFontSize = Math.round(42 * scale);
+  const headerFont = `700 ${headerFontSize}px ${FONT_STACK}`;
+  const headerHeight = Math.round(headerFontSize * 1.2);
+
+  let orderFontSize = Math.round(92 * scale);
+  const minOrderFontSize = Math.round(34 * widthFactor);
+  while (orderFontSize > minOrderFontSize) {
+    mCtx.font = `800 ${orderFontSize}px ${FONT_STACK}`;
+    if (mCtx.measureText(orderCode).width <= contentWidth) {
+      break;
+    }
+    orderFontSize -= 2;
+  }
+
+  const orderFont = `800 ${orderFontSize}px ${FONT_STACK}`;
+  const orderHeight = Math.round(orderFontSize * 1.15);
+
+  const topPad = 14;
+  const gapY = Math.round(10 * widthFactor);
+  const bottomBlankMargin = Math.round(100 * widthFactor);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = Math.ceil(topPad + headerHeight + gapY + orderHeight + bottomBlankMargin);
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Cannot initialize output 2D canvas context');
+  }
+
+  // Pure white background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Line 1: GrabFood
+  ctx.fillStyle = '#000000';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.font = headerFont;
+  ctx.fillText('GrabFood', paddingX, topPad);
+
+  // Line 2: GF-<order>
+  ctx.font = orderFont;
+  ctx.fillText(orderCode, paddingX, topPad + headerHeight + gapY);
+
+  // Tiny 2x2px anchor dot at bottom prevents firmware from trimming trailing blank feed
+  ctx.fillRect(paddingX, canvas.height - 2, 2, 2);
+
+  return canvas;
 }
 
 export function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {

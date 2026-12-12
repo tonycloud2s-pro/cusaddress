@@ -155,7 +155,8 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
 
 /* 3. Print Fallback Modal (Unsupported BLE / Connection Failed / Not Connected) */
 interface PrintFallbackModalProps {
-  customer: Customer;
+  customer?: Customer | null;
+  grabOrderCode?: string;
   settings: AppSettings;
   orderNote?: string;
   reasonType: 'unsupported' | 'not_connected' | 'ble_error';
@@ -168,6 +169,7 @@ interface PrintFallbackModalProps {
 
 export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
   customer,
+  grabOrderCode,
   settings,
   orderNote,
   reasonType,
@@ -218,7 +220,13 @@ export const PrintFallbackModal: React.FC<PrintFallbackModalProps> = ({
         </div>
 
         <div className="mt-4">
-          <SlipPreview customer={customer} settings={settings} orderNote={orderNote} compact />
+          <SlipPreview
+            customer={customer}
+            grabOrderCode={grabOrderCode}
+            settings={settings}
+            orderNote={orderNote}
+            compact
+          />
         </div>
 
         <div className="mt-5 flex flex-col gap-3">

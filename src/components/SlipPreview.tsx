@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { renderSlipCanvas } from '../printer/slipRenderer';
+import { renderGrabOrderSlipCanvas, renderSlipCanvas } from '../printer/slipRenderer';
 import { th } from '../i18n/th';
 import type { AppSettings, Customer } from '../types';
 
 interface SlipPreviewProps {
-  customer: Customer;
+  customer?: Customer | null;
+  grabOrderCode?: string;
   settings: AppSettings;
   orderNote?: string;
   compact?: boolean;
@@ -12,6 +13,7 @@ interface SlipPreviewProps {
 
 export const SlipPreview: React.FC<SlipPreviewProps> = ({
   customer,
+  grabOrderCode,
   settings,
   orderNote,
   compact = false,
@@ -21,7 +23,15 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
 
   useEffect(() => {
     let active = true;
-    renderSlipCanvas({ customer, settings, orderNote })
+    const renderPromise = grabOrderCode
+      ? renderGrabOrderSlipCanvas(grabOrderCode, settings)
+      : customer
+        ? renderSlipCanvas({ customer, settings, orderNote })
+        : null;
+
+    if (!renderPromise) return;
+
+    renderPromise
       .then((canvas) => {
         if (!active) return;
         setDimensions({ w: canvas.width, h: canvas.height });
@@ -35,12 +45,13 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
       active = false;
     };
   }, [
-    customer.houseNumber,
-    customer.villageName,
-    customer.name,
-    customer.address,
-    customer.phone,
-    customer.note,
+    grabOrderCode,
+    customer?.houseNumber,
+    customer?.villageName,
+    customer?.name,
+    customer?.address,
+    customer?.phone,
+    customer?.note,
     settings.shopName,
     settings.paperWidth,
     settings.fontScale,
@@ -48,6 +59,8 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
     settings.printNote,
     orderNote,
   ]);
+
+  const previewLabel = grabOrderCode || customer?.name || th.slipPreview.noShopName;
 
   return (
     <div className="flex flex-col items-center">
@@ -73,7 +86,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
           {dataUrl ? (
             <img
               src={dataUrl}
-              alt={`ตัวอย่างใบปะหน้า ${customer.name}`}
+              alt={`ตัวอย่างใบปะหน้า ${previewLabel}`}
               className="w-full h-auto block"
               referrerPolicy="no-referrer"
             />

@@ -16,6 +16,7 @@ import {
 import { CustomerCard } from './components/CustomerCard';
 import { CustomerDetailPanel } from './components/CustomerDetailPanel';
 import { CustomerFormModal } from './components/CustomerFormModal';
+import { GrabFoodOrderPanel } from './components/GrabFoodOrderPanel';
 import {
   DeleteConfirmModal,
   OrderNoteModal,
@@ -46,6 +47,7 @@ import { blePrinter, PrinterError, type PrinterStatusSnapshot } from './printer/
 import { canvasToEscPosRaster } from './printer/escPos';
 import {
   canvasToPngBlob,
+  renderGrabOrderSlipCanvas,
   renderSlipCanvas,
   renderTestSlipCanvas,
 } from './printer/slipRenderer';
@@ -75,7 +77,8 @@ interface ToastState {
 }
 
 interface PendingPrintJob {
-  customer: Customer;
+  customer?: Customer;
+  grabOrderCode?: string;
   orderNote: string;
   isTest?: boolean;
 }
@@ -88,21 +91,22 @@ interface FallbackModalState {
 
 const PAGE_SIZE = 50;
 const LAST_PRINTER_STORAGE_KEY = 'dap_last_printer_id';
+const LAST_PRINTER_NAME_STORAGE_KEY = 'dap_last_printer_name';
 
-function readCachedPrinterId(): string | null {
+function readCachedStorage(key: string): string | null {
   try {
-    return window.localStorage.getItem(LAST_PRINTER_STORAGE_KEY);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function writeCachedPrinterId(printerId: string | null): void {
+function writeCachedStorage(key: string, value: string | null): void {
   try {
-    if (printerId) {
-      window.localStorage.setItem(LAST_PRINTER_STORAGE_KEY, printerId);
+    if (value) {
+      window.localStorage.setItem(key, value);
     } else {
-      window.localStorage.removeItem(LAST_PRINTER_STORAGE_KEY);
+      window.localStorage.removeItem(key);
     }
   } catch {
     // ignore storage errors
@@ -150,9 +154,12 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
-  const lastPrinterIdRef = useRef<string | null>(readCachedPrinterId());
+  const lastPrinterIdRef = useRef<string | null>(readCachedStorage(LAST_PRINTER_STORAGE_KEY));
+  const lastPrinterNameRef = useRef<string | null>(readCachedStorage(LAST_PRINTER_NAME_STORAGE_KEY));
   const [lockedShellHeight, setLockedShellHeight] = useState<number | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
+  const [lastPrintedGrabCode, setLastPrintedGrabCode] = useState<string | null>(null);
+  const [grabInputFocused, setGrabInputFocused] = useState(false);
   const baseViewportHeightRef = useRef<number>(
     typeof window !== 'undefined' ? window.innerHeight : 0
   );
@@ -178,34 +185,50 @@ export default function App() {
     }
   }, [settings.theme]);
 
-  // Keep ref and localStorage cache synced with saved printer ID
+  // Keep refs and localStorage cache synced with saved printer ID & name
   useEffect(() => {
-    if (settings.lastPrinterId) {
-      lastPrinterIdRef.current = settings.lastPrinterId;
-      writeCachedPrinterId(settings.lastPrinterId);
+    if (settings.lastPrinterId || settings.lastPrinterName) {
+      if (settings.lastPrinterId) {
+        lastPrinterIdRef.current = settings.lastPrinterId;
+        writeCachedStorage(LAST_PRINTER_STORAGE_KEY, settings.lastPrinterId);
+      }
+      if (settings.lastPrinterName) {
+        lastPrinterNameRef.current = settings.lastPrinterName;
+        writeCachedStorage(LAST_PRINTER_NAME_STORAGE_KEY, settings.lastPrinterName);
+      }
+      blePrinter.setRememberedDevice(lastPrinterIdRef.current, lastPrinterNameRef.current);
     }
-  }, [settings.lastPrinterId]);
+  }, [settings.lastPrinterId, settings.lastPrinterName]);
 
   // Subscribe to BLE printer status + trigger immediate & lifecycle auto-reconnect
   useEffect(() => {
     const unsub = blePrinter.subscribe(setPrinterStatus);
-    void blePrinter.tryAutoReconnect(lastPrinterIdRef.current);
+    blePrinter.setRememberedDevice(lastPrinterIdRef.current, lastPrinterNameRef.current);
+    void blePrinter.tryAutoReconnect(lastPrinterIdRef.current, {
+      deviceName: lastPrinterNameRef.current,
+    });
 
     const handleResumeReconnect = () => {
       if (document.visibilityState !== 'hidden' && !blePrinter.isConnected()) {
-        void blePrinter.tryAutoReconnect(lastPrinterIdRef.current);
+        void blePrinter.tryAutoReconnect(lastPrinterIdRef.current, {
+          deviceName: lastPrinterNameRef.current,
+        });
       }
     };
 
     window.addEventListener('focus', handleResumeReconnect);
+    window.addEventListener('pageshow', handleResumeReconnect);
     window.addEventListener('online', handleResumeReconnect);
     document.addEventListener('visibilitychange', handleResumeReconnect);
+    document.addEventListener('resume', handleResumeReconnect);
 
     return () => {
       unsub();
       window.removeEventListener('focus', handleResumeReconnect);
+      window.removeEventListener('pageshow', handleResumeReconnect);
       window.removeEventListener('online', handleResumeReconnect);
       document.removeEventListener('visibilitychange', handleResumeReconnect);
+      document.removeEventListener('resume', handleResumeReconnect);
     };
   }, []);
 
@@ -225,10 +248,22 @@ export default function App() {
         setSettings(loadedSettings);
         setStoragePersisted(persisted || (await isStoragePersisted()));
 
-        if (loadedSettings.lastPrinterId) {
-          lastPrinterIdRef.current = loadedSettings.lastPrinterId;
-          writeCachedPrinterId(loadedSettings.lastPrinterId);
-          void blePrinter.tryAutoReconnect(loadedSettings.lastPrinterId);
+        if (loadedSettings.lastPrinterId || loadedSettings.lastPrinterName) {
+          if (loadedSettings.lastPrinterId) {
+            lastPrinterIdRef.current = loadedSettings.lastPrinterId;
+            writeCachedStorage(LAST_PRINTER_STORAGE_KEY, loadedSettings.lastPrinterId);
+          }
+          if (loadedSettings.lastPrinterName) {
+            lastPrinterNameRef.current = loadedSettings.lastPrinterName;
+            writeCachedStorage(LAST_PRINTER_NAME_STORAGE_KEY, loadedSettings.lastPrinterName);
+          }
+          blePrinter.setRememberedDevice(
+            loadedSettings.lastPrinterId,
+            loadedSettings.lastPrinterName
+          );
+          void blePrinter.tryAutoReconnect(loadedSettings.lastPrinterId, {
+            deviceName: loadedSettings.lastPrinterName,
+          });
         }
       } catch {
         // Proceed gracefully with empty list / default settings if storage is restricted
@@ -405,7 +440,9 @@ export default function App() {
     try {
       const device = await blePrinter.connect();
       lastPrinterIdRef.current = device.id;
-      writeCachedPrinterId(device.id);
+      lastPrinterNameRef.current = device.name;
+      writeCachedStorage(LAST_PRINTER_STORAGE_KEY, device.id);
+      writeCachedStorage(LAST_PRINTER_NAME_STORAGE_KEY, device.name);
       await handleUpdateSettings({
         lastPrinterId: device.id,
         lastPrinterName: device.name,
@@ -434,7 +471,8 @@ export default function App() {
 
       if (!blePrinter.isConnected()) {
         const silentConnected = await blePrinter.ensureConnected(
-          settings.lastPrinterId ?? lastPrinterIdRef.current
+          settings.lastPrinterId ?? lastPrinterIdRef.current,
+          settings.lastPrinterName ?? lastPrinterNameRef.current
         );
         if (!silentConnected) {
           if (settings.lastPrinterId || lastPrinterIdRef.current) {
@@ -451,22 +489,31 @@ export default function App() {
       }
 
       try {
-        const canvas = job.isTest
-          ? await renderTestSlipCanvas(settings)
-          : await renderSlipCanvas({
-              customer: job.customer,
-              settings,
-              orderNote: job.orderNote,
-            });
+        const canvas = job.grabOrderCode
+          ? await renderGrabOrderSlipCanvas(job.grabOrderCode, settings)
+          : job.isTest
+            ? await renderTestSlipCanvas(settings)
+            : job.customer
+              ? await renderSlipCanvas({
+                  customer: job.customer,
+                  settings,
+                  orderNote: job.orderNote,
+                })
+              : (() => {
+                  throw new Error('Missing print target');
+                })();
 
         const bytes = canvasToEscPosRaster(canvas, {
           autoCut: settings.autoCut,
-          feedLines: 2,
+          feedLines: 1,
         });
 
         await blePrinter.sendBytes(bytes);
 
-        if (!job.isTest) {
+        if (job.grabOrderCode) {
+          setLastPrintedGrabCode(job.grabOrderCode);
+          showToast(th.grabFood.printedToast(job.grabOrderCode), 'success');
+        } else if (!job.isTest && job.customer) {
           const updated = await recordCustomerPrint(job.customer.id);
           if (updated) {
             setCustomers((prev) =>
@@ -494,6 +541,18 @@ export default function App() {
       void executePrintJob({ customer, orderNote: '' });
     },
     [executePrintJob]
+  );
+
+  const handlePrintGrabOrder = useCallback(
+    (orderCode: string) => {
+      const clean = orderCode.trim();
+      if (!clean) {
+        showToast(th.grabFood.emptyOrderToast, 'error');
+        return;
+      }
+      void executePrintJob({ grabOrderCode: clean, orderNote: '' });
+    },
+    [executePrintJob, showToast]
   );
 
   const handleTestPrint = useCallback(() => {
@@ -532,7 +591,7 @@ export default function App() {
     const job = fallbackState.job;
     setSystemPrintJob(job);
 
-    if (!job.isTest) {
+    if (!job.isTest && !job.grabOrderCode && job.customer) {
       const updated = await recordCustomerPrint(job.customer.id);
       if (updated) {
         setCustomers((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
@@ -547,16 +606,24 @@ export default function App() {
   const handleShareImageFallback = useCallback(async () => {
     if (!fallbackState) return;
     const job = fallbackState.job;
-    const canvas = job.isTest
-      ? await renderTestSlipCanvas(settings)
-      : await renderSlipCanvas({
-          customer: job.customer,
-          settings,
-          orderNote: job.orderNote,
-        });
+    const canvas = job.grabOrderCode
+      ? await renderGrabOrderSlipCanvas(job.grabOrderCode, settings)
+      : job.isTest
+        ? await renderTestSlipCanvas(settings)
+        : job.customer
+          ? await renderSlipCanvas({
+              customer: job.customer,
+              settings,
+              orderNote: job.orderNote,
+            })
+          : (() => {
+              throw new Error('Missing print target');
+            })();
     const blob = await canvasToPngBlob(canvas);
-    const safeName = job.customer.name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 32) || 'slip';
-    await shareOrDownloadFile(blob, `address-${safeName}.png`, job.customer.name);
+    const baseLabel = job.grabOrderCode || job.customer?.name || 'slip';
+    const safeName = baseLabel.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 32) || 'slip';
+    const filePrefix = job.grabOrderCode ? 'grab' : 'address';
+    await shareOrDownloadFile(blob, `${filePrefix}-${safeName}.png`, baseLabel);
     showToast(th.printFlow.imageSavedToast, 'success');
   }, [fallbackState, settings, showToast]);
 
@@ -778,20 +845,26 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Scrollable Content Area (top header & bottom nav bar remain locked) */}
-      <main
-        ref={mainScrollRef}
-        style={keyboardInset > 0 ? { paddingBottom: `${keyboardInset + 24}px` } : undefined}
-        onFocusCapture={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-            window.setTimeout(() => {
-              target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            }, 150);
-          }
-        }}
-        className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-12 lg:pb-10"
-      >
+      {/* 50/50 Split-Screen Workspace: Top Half = Existing App, Bottom Half = GrabFood Order Printer */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {/* Top Half (50%): Scrollable Delivery Address Printer App */}
+        <main
+          ref={mainScrollRef}
+          style={keyboardInset > 0 && !grabInputFocused ? { paddingBottom: '24px' } : undefined}
+          onFocusCapture={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+              window.setTimeout(() => {
+                target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+              }, 150);
+            }
+          }}
+          className={`w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-6 ${
+            keyboardInset > 0 && grabInputFocused
+              ? 'flex-none h-0 !py-0 overflow-hidden'
+              : 'flex-1 basis-1/2 min-h-0'
+          }`}
+        >
         {activeTab === 'customers' && (
           <>
             {/* Mobile Detail Full View */}
@@ -815,32 +888,41 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left Column: Search + Frequent + Customer List */}
                 <div className="lg:col-span-7 space-y-4">
-                  {/* Always-visible big Search Bar */}
-                  <div className="relative">
-                    <Search className="w-11 h-11 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      ref={searchInputRef}
-                      type="search"
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      placeholder={th.search.placeholder}
-                      aria-label={th.search.placeholder}
-                      className="w-full min-h-[164px] sm:min-h-[184px] pl-18 sm:pl-22 pr-20 sm:pr-24 py-6 rounded-3xl bg-white dark:bg-stone-900 border-2 border-orange-300 dark:border-stone-700 text-[56px] sm:text-[68px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[34px] sm:placeholder:text-[40px] placeholder:font-bold placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
-                    />
-                    {searchInput && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchInput('');
-                          setDebouncedSearch('');
-                          searchInputRef.current?.focus();
-                        }}
-                        aria-label={th.search.clear}
-                        className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[84px] min-w-[72px] sm:min-h-[96px] sm:min-w-[84px] rounded-2xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                      >
-                        <X className="w-11 h-11 sm:w-12 sm:h-12" />
-                      </button>
-                    )}
+                  {/* Always-visible big Search Bar + Clear ("ลบ") button */}
+                  <div className="flex items-stretch gap-2.5 sm:gap-3">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="w-11 h-11 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        ref={searchInputRef}
+                        type="text"
+                        inputMode="search"
+                        enterKeyHint="search"
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        placeholder={th.search.placeholder}
+                        aria-label={th.search.placeholder}
+                        className="w-full min-h-[164px] sm:min-h-[184px] pl-18 sm:pl-22 pr-5 py-6 rounded-3xl bg-white dark:bg-stone-900 border-2 border-orange-300 dark:border-stone-700 text-[56px] sm:text-[68px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[34px] sm:placeholder:text-[40px] placeholder:font-bold placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchInput('');
+                        setDebouncedSearch('');
+                        setVisibleLimit(PAGE_SIZE);
+                        searchInputRef.current?.focus();
+                      }}
+                      aria-label={th.search.clear}
+                      title={th.search.clear}
+                      className={`shrink-0 min-h-[164px] sm:min-h-[184px] px-5 sm:px-7 rounded-3xl border-2 font-extrabold text-[38px] sm:text-[46px] inline-flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors surface-3d ${
+                        searchInput
+                          ? 'bg-red-600 hover:bg-red-700 border-red-700 text-white shadow-md'
+                          : 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700'
+                      }`}
+                    >
+                      <X className="w-10 h-10 sm:w-12 sm:h-12 shrink-0" />
+                      <span className="leading-none">ลบ</span>
+                    </button>
                   </div>
 
                   {/* 7-Day Backup Reminder Banner */}
@@ -1180,7 +1262,21 @@ export default function App() {
             onSelectImportFile={(f) => void handleSelectImportFile(f)}
           />
         )}
-      </main>
+        </main>
+
+        {/* Bottom Half (50%): GrabFood Order Number Printer */}
+        <div
+          style={keyboardInset > 0 && grabInputFocused ? { paddingBottom: `${keyboardInset + 16}px` } : undefined}
+          className="flex-1 basis-1/2 min-h-0 w-full overflow-y-auto overscroll-y-contain border-t-4 border-emerald-500/85 dark:border-emerald-700 bg-emerald-50/45 dark:bg-stone-950/70 px-3 sm:px-6 lg:px-8 py-3 sm:py-4"
+        >
+          <GrabFoodOrderPanel
+            isPrinting={printerStatus.state === 'printing'}
+            lastPrintedCode={lastPrintedGrabCode}
+            onPrintOrder={handlePrintGrabOrder}
+            onInputFocusChange={setGrabInputFocused}
+          />
+        </div>
+      </div>
 
       {/* Locked Mobile Bottom Navigation Bar */}
       <nav
@@ -1246,6 +1342,7 @@ export default function App() {
       {fallbackState && (
         <PrintFallbackModal
           customer={fallbackState.job.customer}
+          grabOrderCode={fallbackState.job.grabOrderCode}
           settings={settings}
           orderNote={fallbackState.job.orderNote}
           reasonType={fallbackState.reasonType}
@@ -1273,6 +1370,7 @@ export default function App() {
       {/* Hidden Print Fallback Sheet for window.print() */}
       <ThermalPrintSheet
         customer={systemPrintJob?.customer ?? null}
+        grabOrderCode={systemPrintJob?.grabOrderCode}
         settings={settings}
         orderNote={systemPrintJob?.orderNote}
       />
