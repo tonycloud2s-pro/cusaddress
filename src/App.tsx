@@ -845,12 +845,16 @@ export default function App() {
         </div>
       </header>
 
-      {/* 50/50 Split-Screen Workspace: Top Half = Existing App, Bottom Half = GrabFood Order Printer */}
+      {/* Workspace: Scrollable Main App above + GrabFood Order Printer docked flush at bottom */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        {/* Top Half (50%): Scrollable Delivery Address Printer App */}
+        {/* Upper Scrollable Delivery Address Printer App */}
         <main
           ref={mainScrollRef}
-          style={keyboardInset > 0 && !grabInputFocused ? { paddingBottom: '24px' } : undefined}
+          style={
+            keyboardInset > 0 && !grabInputFocused
+              ? { paddingBottom: `${Math.max(24, keyboardInset - 140)}px` }
+              : undefined
+          }
           onFocusCapture={(e) => {
             const target = e.target as HTMLElement | null;
             if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
@@ -859,11 +863,7 @@ export default function App() {
               }, 150);
             }
           }}
-          className={`w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-6 ${
-            keyboardInset > 0 && grabInputFocused
-              ? 'flex-none h-0 !py-0 overflow-hidden'
-              : 'flex-1 basis-1/2 min-h-0'
-          }`}
+          className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-6"
         >
         {activeTab === 'customers' && (
           <>
@@ -1264,10 +1264,21 @@ export default function App() {
         )}
         </main>
 
-        {/* Bottom Half (50%): GrabFood Order Number Printer */}
+        {/* Bottom-Docked GrabFood Order Number Printer */}
         <div
-          style={keyboardInset > 0 && grabInputFocused ? { paddingBottom: `${keyboardInset + 16}px` } : undefined}
-          className="flex-1 basis-1/2 min-h-0 w-full overflow-y-auto overscroll-y-contain border-t-4 border-emerald-500/85 dark:border-emerald-700 bg-emerald-50/45 dark:bg-stone-950/70 px-3 sm:px-6 lg:px-8 py-3 sm:py-4"
+          style={
+            keyboardInset > 0 && grabInputFocused
+              ? {
+                  marginBottom: `${
+                    Math.max(
+                      0,
+                      keyboardInset - (typeof window !== 'undefined' && window.innerWidth < 1024 ? 104 : 0)
+                    ) + 8
+                  }px`,
+                }
+              : undefined
+          }
+          className="shrink-0 w-full border-t-4 border-emerald-500/85 dark:border-emerald-700 bg-emerald-50/95 dark:bg-stone-950/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 shadow-[0_-6px_20px_-6px_rgba(0,0,0,0.08)]"
         >
           <GrabFoodOrderPanel
             isPrinting={printerStatus.state === 'printing'}
