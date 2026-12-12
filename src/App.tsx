@@ -325,7 +325,7 @@ export default function App() {
 
         const bytes = canvasToEscPosRaster(canvas, {
           autoCut: settings.autoCut,
-          feedLines: 4,
+          feedLines: 2,
         });
 
         await blePrinter.sendBytes(bytes);
@@ -537,8 +537,8 @@ export default function App() {
       <OfflineIndicator />
 
       {/* Compact Sticky Top Bar */}
-      <header className="sticky top-0 z-30 min-h-[68px] py-2 w-full bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 px-3 sm:px-6 lg:px-8">
-        <div className="w-full h-full flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-30 min-h-[76px] py-2.5 w-full bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 px-3 sm:px-6 lg:px-8">
+        <div className="w-full h-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
           {/* Zone 1: Brand */}
           <button
             type="button"
@@ -546,12 +546,12 @@ export default function App() {
               setActiveTab('customers');
               setMobileDetailOpen(false);
             }}
-            className="flex items-center gap-2 min-w-0 cursor-pointer"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer"
           >
-            <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <span className="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <Flame className="w-7 h-7" />
             </span>
-            <span className="text-[24px] sm:text-[34px] font-extrabold tracking-tight truncate whitespace-nowrap">
+            <span className="text-[32px] sm:text-[38px] font-extrabold tracking-tight truncate whitespace-nowrap">
               {th.appName}
             </span>
           </button>
@@ -576,13 +576,13 @@ export default function App() {
                     setActiveTab(item.id);
                     setMobileDetailOpen(false);
                   }}
-                  className={`min-h-[54px] px-5 rounded-xl text-[24px] font-extrabold inline-flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[60px] px-5 rounded-xl text-[28px] font-extrabold inline-flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-orange-600 text-white shadow-sm'
                       : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
                   }`}
                 >
-                  <Icon className="w-6 h-6 shrink-0" />
+                  <Icon className="w-7 h-7 shrink-0" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -604,7 +604,7 @@ export default function App() {
                   void handleConnectPrinter();
                 }
               }}
-              className={`min-h-[54px] px-3.5 rounded-xl border text-[20px] sm:text-[24px] font-extrabold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`min-h-[62px] px-4 rounded-xl border text-[26px] sm:text-[30px] font-extrabold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 isPrinterReady
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
                   : printerStatus.state === 'connecting' || printerStatus.state === 'reconnecting'
@@ -615,13 +615,13 @@ export default function App() {
               {printerStatus.state === 'connecting' ||
               printerStatus.state === 'reconnecting' ||
               printerStatus.state === 'printing' ? (
-                <Loader2 className="w-6 h-6 animate-spin shrink-0" />
+                <Loader2 className="w-7 h-7 animate-spin shrink-0" />
               ) : isPrinterReady ? (
-                <BluetoothConnected className="w-6 h-6 shrink-0" />
+                <BluetoothConnected className="w-7 h-7 shrink-0" />
               ) : (
-                <Bluetooth className="w-6 h-6 shrink-0" />
+                <Bluetooth className="w-7 h-7 shrink-0" />
               )}
-              <span className="max-w-[140px] sm:max-w-[230px] truncate">
+              <span className="max-w-full sm:max-w-[260px] truncate">
                 {printerStatus.state === 'printing'
                   ? th.printerStatus.printing
                   : printerStatus.state === 'connecting' || printerStatus.state === 'reconnecting'
@@ -638,7 +638,7 @@ export default function App() {
       </header>
 
       {/* Main Content Area (Full width across mobile, tablet, and desktop) */}
-      <main className="flex-1 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-32 lg:pb-10">
+      <main className="flex-1 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-36 lg:pb-10">
         {activeTab === 'customers' && (
           <>
             {/* Mobile Detail Full View */}
@@ -664,7 +664,7 @@ export default function App() {
                 <div className="lg:col-span-7 space-y-4">
                   {/* Always-visible big Search Bar */}
                   <div className="relative">
-                    <Search className="w-10 h-10 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-11 h-11 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       ref={searchInputRef}
                       type="search"
@@ -672,7 +672,7 @@ export default function App() {
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder={th.search.placeholder}
                       aria-label={th.search.placeholder}
-                      className="w-full min-h-[144px] sm:min-h-[168px] pl-16 sm:pl-20 pr-18 sm:pr-22 py-6 rounded-3xl bg-white dark:bg-stone-900 border-2 border-orange-300 dark:border-stone-700 text-[48px] sm:text-[64px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[26px] sm:placeholder:text-[34px] placeholder:font-bold placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
+                      className="w-full min-h-[164px] sm:min-h-[184px] pl-18 sm:pl-22 pr-20 sm:pr-24 py-6 rounded-3xl bg-white dark:bg-stone-900 border-2 border-orange-300 dark:border-stone-700 text-[56px] sm:text-[68px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[34px] sm:placeholder:text-[40px] placeholder:font-bold placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
                     />
                     {searchInput && (
                       <button
@@ -683,39 +683,39 @@ export default function App() {
                           searchInputRef.current?.focus();
                         }}
                         aria-label={th.search.clear}
-                        className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[76px] min-w-[64px] sm:min-h-[92px] sm:min-w-[80px] rounded-2xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                        className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[84px] min-w-[72px] sm:min-h-[96px] sm:min-w-[84px] rounded-2xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
                       >
-                        <X className="w-10 h-10 sm:w-12 sm:h-12" />
+                        <X className="w-11 h-11 sm:w-12 sm:h-12" />
                       </button>
                     )}
                   </div>
 
                   {/* 7-Day Backup Reminder Banner */}
                   {showBackupReminder && !debouncedSearch && (
-                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-start gap-3">
-                        <AlertCircle className="w-8 h-8 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <AlertCircle className="w-10 h-10 text-amber-600 dark:text-amber-400 shrink-0 mt-1" />
                         <div className="min-w-0">
-                          <p className="text-[26px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug">
+                          <p className="text-[38px] sm:text-[42px] font-extrabold text-amber-900 dark:text-amber-200 leading-tight">
                             {th.home.backupReminderTitle}
                           </p>
-                          <p className="text-[22px] text-amber-800 dark:text-amber-300/90 mt-1 leading-snug">
+                          <p className="text-[32px] sm:text-[36px] text-amber-800 dark:text-amber-300/90 mt-1.5 leading-snug">
                             {th.home.backupReminderDesc}
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-3 shrink-0">
                         <button
                           type="button"
                           onClick={() => setActiveTab('settings')}
-                          className="min-h-[58px] px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[22px] font-extrabold text-center leading-snug cursor-pointer"
+                          className="min-h-[76px] px-6 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[32px] sm:text-[36px] font-extrabold text-center leading-snug cursor-pointer"
                         >
                           {th.home.backupNow}
                         </button>
                         <button
                           type="button"
                           onClick={() => setReminderDismissed(true)}
-                          className="min-h-[58px] px-3 py-2 text-[22px] font-bold text-amber-800 dark:text-amber-300 text-center leading-snug cursor-pointer"
+                          className="min-h-[76px] px-4 py-3 text-[32px] sm:text-[36px] font-bold text-amber-800 dark:text-amber-300 text-center leading-snug cursor-pointer"
                         >
                           {th.home.dismissReminder}
                         </button>
@@ -725,7 +725,7 @@ export default function App() {
 
                   {loadingDb ? (
                     <div className="bg-white dark:bg-stone-900 rounded-3xl p-10 text-center surface-3d border border-stone-200/80 dark:border-stone-800">
-                      <Loader2 className="w-14 h-14 animate-spin text-orange-600 mx-auto" />
+                      <Loader2 className="w-16 h-16 animate-spin text-orange-600 mx-auto" />
                     </div>
                   ) : customers.length === 0 ? (
                     /* Helpful First-Time Empty State */
@@ -737,10 +737,10 @@ export default function App() {
                           <path d="M22 40H42V54L38 51L34 54L30 51L26 54L22 51V40Z" fill="#ffffff" stroke="#292524" strokeWidth="2" />
                         </svg>
                       </div>
-                      <h2 className="text-[34px] sm:text-[42px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
+                      <h2 className="text-[50px] sm:text-[60px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                         {th.emptyState.title}
                       </h2>
-                      <p className="text-[24px] sm:text-[28px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-relaxed">
+                      <p className="text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-snug">
                         {th.emptyState.description}
                       </p>
                       <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -750,15 +750,15 @@ export default function App() {
                             setEditingCustomer(null);
                             setActiveTab('add');
                           }}
-                          className="btn-3d-primary min-h-[78px] px-6 py-3 rounded-2xl text-white font-extrabold text-[28px] sm:text-[32px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer"
+                          className="btn-3d-primary min-h-[96px] px-6 py-4 rounded-2xl text-white font-extrabold text-[42px] sm:text-[48px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer"
                         >
-                          <Plus className="w-8 h-8 shrink-0" />
+                          <Plus className="w-10 h-10 shrink-0" />
                           <span>{th.emptyState.addFirstBtn}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleLoadSamples()}
-                          className="btn-3d-secondary min-h-[78px] px-5 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-[26px] sm:text-[30px] text-center leading-snug cursor-pointer"
+                          className="btn-3d-secondary min-h-[96px] px-6 py-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-[38px] sm:text-[44px] text-center leading-snug cursor-pointer"
                         >
                           {th.emptyState.loadSampleBtn}
                         </button>
@@ -770,13 +770,13 @@ export default function App() {
                       {!hasSearchQuery ? (
                         <div className="space-y-4">
                           <div className="bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-7 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
-                            <div className="w-20 h-20 mx-auto rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center border border-orange-200/70 dark:border-orange-900/50">
-                              <Search className="w-10 h-10" />
+                            <div className="w-22 h-22 mx-auto rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center border border-orange-200/70 dark:border-orange-900/50">
+                              <Search className="w-11 h-11" />
                             </div>
-                            <h2 className="text-[34px] sm:text-[42px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
+                            <h2 className="text-[50px] sm:text-[60px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                               {th.search.promptTitle}
                             </h2>
-                            <p className="text-[24px] sm:text-[28px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-relaxed tabular-nums">
+                            <p className="text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-snug tabular-nums">
                               {th.search.promptDesc(customers.length)}
                             </p>
 
@@ -793,9 +793,9 @@ export default function App() {
                                     return next;
                                   });
                                 }}
-                                className="btn-3d-secondary min-h-[78px] px-5 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-[28px] sm:text-[32px] font-extrabold inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer"
+                                className="btn-3d-secondary min-h-[96px] px-5 py-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-[42px] sm:text-[48px] font-extrabold inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer"
                               >
-                                <Users className="w-8 h-8 text-orange-600 dark:text-orange-400 shrink-0" />
+                                <Users className="w-10 h-10 text-orange-600 dark:text-orange-400 shrink-0" />
                                 <span>
                                   {showAllCustomers
                                     ? th.search.hideAllBtn
@@ -813,7 +813,7 @@ export default function App() {
                                       return next;
                                     });
                                   }}
-                                  className="min-h-[64px] px-4 py-2 text-[24px] sm:text-[28px] font-extrabold text-orange-700 dark:text-orange-400 hover:underline text-center leading-snug cursor-pointer"
+                                  className="min-h-[80px] px-4 py-3 text-[36px] sm:text-[42px] font-extrabold text-orange-700 dark:text-orange-400 hover:underline text-center leading-snug cursor-pointer"
                                 >
                                   {showRecentQuickList ? th.search.hideRecentBtn : th.search.showRecentBtn}
                                 </button>
@@ -824,13 +824,13 @@ export default function App() {
                           {showAllCustomers && (
                             <section className="space-y-3">
                               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                                <h2 className="text-[26px] sm:text-[30px] font-extrabold text-stone-700 dark:text-stone-200">
+                                <h2 className="text-[38px] sm:text-[44px] font-extrabold text-stone-700 dark:text-stone-200 leading-tight">
                                   {th.home.allCustomersTitle} · {th.home.totalCustomers(customers.length)}
                                 </h2>
                                 <button
                                   type="button"
                                   onClick={() => setShowAllCustomers(false)}
-                                  className="min-h-[48px] text-[22px] sm:text-[24px] font-bold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
+                                  className="min-h-[64px] px-2 text-[32px] sm:text-[36px] font-bold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
                                 >
                                   {th.search.hideAllBtn}
                                 </button>
@@ -859,7 +859,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                                    className="btn-3d-secondary w-full min-h-[78px] px-4 py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[26px] sm:text-[30px] text-center leading-snug cursor-pointer"
+                                    className="btn-3d-secondary w-full min-h-[92px] px-4 py-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[40px] sm:text-[46px] text-center leading-snug cursor-pointer"
                                   >
                                     {th.search.loadMore(sortedAllCustomers.length - visibleLimit)}
                                   </button>
@@ -870,7 +870,7 @@ export default function App() {
 
                           {showRecentQuickList && frequentCustomers.length > 0 && (
                             <section className="space-y-3">
-                              <h2 className="text-[26px] sm:text-[30px] font-extrabold text-stone-700 dark:text-stone-200 px-1">
+                              <h2 className="text-[38px] sm:text-[44px] font-extrabold text-stone-700 dark:text-stone-200 px-1 leading-tight">
                                 {th.home.frequentTitle}
                               </h2>
                               <div className="space-y-3.5">
@@ -898,17 +898,17 @@ export default function App() {
                         <>
                           {/* Search Count Header */}
                           <div className="flex items-center justify-between px-1 pt-1">
-                            <h2 className="text-[26px] sm:text-[30px] font-extrabold text-stone-700 dark:text-stone-200">
+                            <h2 className="text-[38px] sm:text-[44px] font-extrabold text-stone-700 dark:text-stone-200 leading-tight">
                               {th.search.resultsCount(visibleCustomers.length, filteredCustomers.length)}
                             </h2>
                           </div>
 
                           {filteredCustomers.length === 0 ? (
                             <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
-                              <h3 className="text-[32px] sm:text-[38px] font-extrabold text-stone-900 dark:text-stone-100 leading-snug">
+                              <h3 className="text-[46px] sm:text-[54px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                                 {th.search.noResultsTitle}
                               </h3>
-                              <p className="text-[24px] sm:text-[28px] text-stone-600 dark:text-stone-300 leading-relaxed">
+                              <p className="text-[36px] sm:text-[40px] text-stone-600 dark:text-stone-300 leading-snug">
                                 {th.search.noResultsDesc}
                               </p>
                               <button
@@ -917,9 +917,9 @@ export default function App() {
                                   setEditingCustomer(null);
                                   setActiveTab('add');
                                 }}
-                                className="btn-3d-primary min-h-[78px] px-5 py-3 rounded-2xl text-white font-extrabold text-[26px] sm:text-[30px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer break-words"
+                                className="btn-3d-primary min-h-[92px] px-5 py-4 rounded-2xl text-white font-extrabold text-[40px] sm:text-[46px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer break-words"
                               >
-                                <UserPlus className="w-8 h-8 shrink-0" />
+                                <UserPlus className="w-10 h-10 shrink-0" />
                                 <span>{th.search.addWithSearchName(debouncedSearch.trim())}</span>
                               </button>
                             </div>
@@ -946,7 +946,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                                  className="btn-3d-secondary w-full min-h-[78px] px-4 py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[26px] sm:text-[30px] text-center leading-snug cursor-pointer"
+                                  className="btn-3d-secondary w-full min-h-[92px] px-4 py-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[40px] sm:text-[46px] text-center leading-snug cursor-pointer"
                                 >
                                   {th.search.loadMore(filteredCustomers.length - visibleLimit)}
                                 </button>
@@ -975,7 +975,7 @@ export default function App() {
                       onDelete={(c) => setDeleteTarget(c)}
                     />
                   ) : (
-                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800 text-[26px] font-semibold text-stone-500 dark:text-stone-400 leading-relaxed">
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800 text-[34px] font-semibold text-stone-500 dark:text-stone-400 leading-relaxed">
                       {th.home.selectCustomerHint}
                     </div>
                   )}
@@ -1034,7 +1034,7 @@ export default function App() {
         aria-label="เมนูหลัก"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pb-safe"
       >
-        <div className="grid grid-cols-3 h-[84px]">
+        <div className="grid grid-cols-3 h-[104px]">
           {(
             [
               { id: 'customers', label: th.nav.customers, icon: Users },
@@ -1053,14 +1053,14 @@ export default function App() {
                   setActiveTab(item.id);
                   setMobileDetailOpen(false);
                 }}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[60px] px-1 cursor-pointer transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1.5 min-h-[80px] px-1 cursor-pointer transition-colors ${
                   active
                     ? 'text-orange-600 dark:text-orange-400 font-extrabold'
                     : 'text-stone-600 dark:text-stone-400 font-bold'
                 }`}
               >
-                <Icon className={`w-8 h-8 ${active ? 'stroke-[2.5]' : ''}`} />
-                <span className="text-[22px] sm:text-[24px] leading-tight whitespace-nowrap truncate max-w-full">
+                <Icon className={`w-10 h-10 ${active ? 'stroke-[2.5]' : ''}`} />
+                <span className="text-[28px] min-[400px]:text-[32px] sm:text-[36px] leading-none whitespace-nowrap truncate max-w-full">
                   {item.label}
                 </span>
               </button>
@@ -1129,7 +1129,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-22 sm:top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-4 rounded-2xl shadow-xl border text-[24px] sm:text-[28px] font-extrabold flex items-center gap-2.5 max-w-[94vw] ${
+          className={`fixed top-24 left-1/2 -translate-x-1/2 z-50 px-6 py-4 rounded-2xl shadow-xl border text-[34px] sm:text-[40px] font-extrabold flex items-center gap-3 max-w-[94vw] ${
             toast.tone === 'error'
               ? 'bg-red-600 text-white border-red-700'
               : toast.tone === 'info'
@@ -1138,11 +1138,11 @@ export default function App() {
           }`}
         >
           {toast.tone === 'error' ? (
-            <AlertCircle className="w-7 h-7 shrink-0" />
+            <AlertCircle className="w-9 h-9 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-7 h-7 shrink-0" />
+            <CheckCircle2 className="w-9 h-9 shrink-0" />
           )}
-          <span className="truncate">{toast.message}</span>
+          <span className="break-words">{toast.message}</span>
         </div>
       )}
     </div>

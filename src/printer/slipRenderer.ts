@@ -266,9 +266,10 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
     pushTextBlock(`ออเดอร์: ${cleanOrderNote}`, 35 * scale, 700, 1.28, 'left');
   }
 
-  // 7. Guaranteed 3 blank lines at bottom so the final printed line stays clear of the cutter/tear bar
-  const threeBlankLinesHeight = Math.round(3 * 38 * widthFactor);
-  totalHeight += threeBlankLinesHeight + 20;
+  // 7. Guaranteed generous bottom blank space (~37mm on 58mm, ~46mm on 80mm) so ~24mm clears
+  // the internal printhead-to-cutter gap even on printers that ignore ESC d line-feed commands.
+  const bottomBlankMargin = Math.round(300 * widthFactor);
+  totalHeight += bottomBlankMargin;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;

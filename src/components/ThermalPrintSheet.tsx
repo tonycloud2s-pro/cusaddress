@@ -116,8 +116,11 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
           </div>
         )}
 
-        {/* 3 explicit blank lines at the end for tear/cut clearance */}
+        {/* Generous explicit blank space at the end for tear/cut clearance */}
         <div aria-hidden="true" style={{ fontSize: '18pt', lineHeight: 1.5, userSelect: 'none' }}>
+          <div>&nbsp;</div>
+          <div>&nbsp;</div>
+          <div>&nbsp;</div>
           <div>&nbsp;</div>
           <div>&nbsp;</div>
           <div>&nbsp;</div>

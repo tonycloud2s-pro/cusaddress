@@ -198,26 +198,26 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   return (
     <div className="bg-white dark:bg-stone-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 surface-3d border border-stone-200/80 dark:border-stone-800 w-full max-w-4xl mx-auto">
       <div className="flex items-center justify-between gap-3 pb-4 border-b border-stone-100 dark:border-stone-800">
-        <h2 className="text-[36px] sm:text-[44px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
+        <h2 className="text-[52px] sm:text-[62px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
           {isEditing ? th.form.editTitle : th.form.addTitle}
         </h2>
         <button
           type="button"
           onClick={onCancel}
-          className="btn-3d-secondary min-h-[60px] min-w-[60px] rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 cursor-pointer shrink-0"
+          className="btn-3d-secondary min-h-[76px] min-w-[76px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 cursor-pointer shrink-0"
           aria-label={th.form.cancelBtn}
         >
-          <X className="w-8 h-8" />
+          <X className="w-10 h-10" />
         </button>
       </div>
 
       {/* Requirement 1: House Number Index Lookup for loading/editing existing customers */}
       {existingCustomers.length > 0 && (
-        <div className="mt-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/80 dark:border-orange-900/50 p-4 space-y-3">
+        <div className="mt-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/80 dark:border-orange-900/50 p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="house-index-search"
-              className="text-[26px] sm:text-[30px] font-extrabold text-orange-900 dark:text-orange-200 leading-snug"
+              className="text-[40px] sm:text-[46px] font-extrabold text-orange-900 dark:text-orange-200 leading-snug"
             >
               {th.form.indexSectionTitle}
             </label>
@@ -228,48 +228,48 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   setHouseIndexQuery('');
                   onSwitchEditingCustomer(null);
                 }}
-                className="text-[22px] sm:text-[26px] font-extrabold text-orange-700 dark:text-orange-300 hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+                className="text-[34px] sm:text-[38px] font-extrabold text-orange-700 dark:text-orange-300 hover:underline inline-flex items-center gap-2 cursor-pointer"
               >
-                <RotateCcw className="w-6 h-6 shrink-0" />
+                <RotateCcw className="w-8 h-8 shrink-0" />
                 <span>{th.form.indexResetToNew}</span>
               </button>
             )}
           </div>
 
           <div className="relative">
-            <Search className="w-10 h-10 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-11 h-11 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="house-index-search"
               type="search"
               value={houseIndexQuery}
               onChange={(e) => setHouseIndexQuery(e.target.value)}
               placeholder={th.form.indexPlaceholder}
-              className="w-full min-h-[132px] sm:min-h-[152px] pl-16 sm:pl-20 pr-18 sm:pr-20 py-5 rounded-2xl bg-white dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[44px] sm:text-[58px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[24px] sm:placeholder:text-[30px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
+              className="w-full min-h-[152px] sm:min-h-[172px] pl-18 sm:pl-20 pr-18 sm:pr-20 py-5 rounded-2xl bg-white dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[52px] sm:text-[64px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
             />
             {houseIndexQuery && (
               <button
                 type="button"
                 onClick={() => setHouseIndexQuery('')}
                 aria-label={th.search.clear}
-                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[72px] min-w-[60px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 min-h-[80px] min-w-[68px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
               >
-                <X className="w-10 h-10" />
+                <X className="w-11 h-11" />
               </button>
             )}
           </div>
 
           {!houseIndexQuery.trim() ? (
-            <p className="text-[22px] sm:text-[26px] text-stone-600 dark:text-stone-300 leading-relaxed font-medium">
+            <p className="text-[34px] sm:text-[38px] text-stone-600 dark:text-stone-300 leading-snug font-medium">
               {isEditing && initialCustomer
                 ? th.form.indexEditingBadge(extractAddressParts(initialCustomer).houseNumber)
                 : th.form.indexHint}
             </p>
           ) : indexMatches.length === 0 ? (
-            <p className="text-[22px] sm:text-[26px] font-bold text-stone-600 dark:text-stone-300">
+            <p className="text-[34px] sm:text-[38px] font-bold text-stone-600 dark:text-stone-300 leading-snug">
               {th.form.indexNoMatch}
             </p>
           ) : (
-            <div className="space-y-2.5 max-h-80 overflow-y-auto pt-0.5">
+            <div className="space-y-3 max-h-96 overflow-y-auto pt-0.5">
               {indexMatches.map((c) => {
                 const parts = extractAddressParts(c);
                 return (
@@ -280,15 +280,15 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                     className="w-full text-left rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 hover:border-orange-400 px-4 py-4 transition-colors cursor-pointer"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[28px] sm:text-[32px] font-extrabold text-orange-700 dark:text-orange-400">
+                      <span className="text-[44px] sm:text-[50px] font-extrabold text-orange-700 dark:text-orange-400">
                         {parts.houseNumber}
                       </span>
-                      <span className="text-[24px] sm:text-[28px] font-extrabold text-stone-800 dark:text-stone-100 truncate">
+                      <span className="text-[38px] sm:text-[42px] font-extrabold text-stone-800 dark:text-stone-100 truncate">
                         {c.name}
                       </span>
                     </div>
                     {(parts.villageName || c.phone) && (
-                      <p className="text-[22px] text-stone-600 dark:text-stone-300 truncate mt-1 tabular-nums font-medium">
+                      <p className="text-[32px] text-stone-600 dark:text-stone-300 truncate mt-1 tabular-nums font-medium">
                         {[parts.villageName, c.phone].filter(Boolean).join(' · ')}
                       </p>
                     )}
@@ -306,14 +306,14 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           e.preventDefault();
           void handleSubmit(false);
         }}
-        className="mt-5 space-y-5"
+        className="mt-6 space-y-6"
         noValidate
       >
         {/* 3.1 บ้านเลขที่ */}
         <div>
           <label
             htmlFor="cust-house-number"
-            className="block text-[30px] sm:text-[34px] font-extrabold text-stone-800 dark:text-stone-200 mb-2"
+            className="block text-[44px] sm:text-[52px] font-extrabold text-stone-800 dark:text-stone-200 mb-2 leading-tight"
           >
             {th.form.houseNumberLabel}
           </label>
@@ -327,10 +327,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             }}
             placeholder={th.form.houseNumberPlaceholder}
             autoFocus={!isEditing}
-            className="w-full min-h-[80px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[30px] sm:text-[34px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+            className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
           {errors.houseNumber && (
-            <p className="mt-2 text-[24px] font-extrabold text-red-600 dark:text-red-400">
+            <p className="mt-2 text-[36px] font-extrabold text-red-600 dark:text-red-400">
               {errors.houseNumber}
             </p>
           )}
@@ -340,7 +340,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         <div>
           <label
             htmlFor="cust-village-name"
-            className="block text-[30px] sm:text-[34px] font-extrabold text-stone-800 dark:text-stone-200 mb-2"
+            className="block text-[44px] sm:text-[52px] font-extrabold text-stone-800 dark:text-stone-200 mb-2 leading-tight"
           >
             {th.form.villageNameLabel}
           </label>
@@ -350,7 +350,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             value={villageName}
             onChange={(e) => setVillageName(e.target.value)}
             placeholder={th.form.villageNamePlaceholder}
-            className="w-full min-h-[80px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[30px] sm:text-[34px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+            className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
         </div>
 
@@ -358,7 +358,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         <div>
           <label
             htmlFor="cust-name"
-            className="block text-[30px] sm:text-[34px] font-extrabold text-stone-800 dark:text-stone-200 mb-2"
+            className="block text-[44px] sm:text-[52px] font-extrabold text-stone-800 dark:text-stone-200 mb-2 leading-tight"
           >
             {th.form.nameLabel}
           </label>
@@ -371,10 +371,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
             }}
             placeholder={th.form.namePlaceholder}
-            className="w-full min-h-[80px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[30px] sm:text-[34px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+            className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
           {errors.name && (
-            <p className="mt-2 text-[24px] font-extrabold text-red-600 dark:text-red-400">
+            <p className="mt-2 text-[36px] font-extrabold text-red-600 dark:text-red-400">
               {errors.name}
             </p>
           )}
@@ -384,7 +384,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         <div>
           <label
             htmlFor="cust-phone"
-            className="block text-[30px] sm:text-[34px] font-extrabold text-stone-800 dark:text-stone-200 mb-2"
+            className="block text-[44px] sm:text-[52px] font-extrabold text-stone-800 dark:text-stone-200 mb-2 leading-tight"
           >
             {th.form.phoneLabel}
           </label>
@@ -395,7 +395,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder={th.form.phonePlaceholder}
-            className="w-full min-h-[80px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[30px] sm:text-[34px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 tabular-nums"
+            className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 tabular-nums"
           />
         </div>
 
@@ -403,7 +403,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         <div>
           <label
             htmlFor="cust-note"
-            className="block text-[30px] sm:text-[34px] font-extrabold text-stone-800 dark:text-stone-200 mb-2"
+            className="block text-[44px] sm:text-[52px] font-extrabold text-stone-800 dark:text-stone-200 mb-2 leading-tight"
           >
             {th.form.noteLabel}
           </label>
@@ -413,16 +413,16 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={th.form.notePlaceholder}
-            className="w-full min-h-[80px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[30px] sm:text-[34px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+            className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
         </div>
 
         {/* Inline duplicate warning if already saved */}
         {liveDuplicate && (
           <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <AlertTriangle className="w-8 h-8 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-[24px] sm:text-[28px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug break-words">
+            <div className="flex items-start gap-3 min-w-0">
+              <AlertTriangle className="w-10 h-10 text-amber-600 dark:text-amber-400 shrink-0 mt-1" />
+              <p className="text-[36px] sm:text-[42px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug break-words">
                 {th.form.duplicateInlineNotice(
                   liveDuplicate.reasons,
                   liveDuplicate.customer.name,
@@ -433,7 +433,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             <button
               type="button"
               onClick={() => handlePickFromIndex(liveDuplicate.customer)}
-              className="min-h-[60px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[24px] font-extrabold text-center shrink-0 cursor-pointer"
+              className="min-h-[82px] px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[36px] font-extrabold text-center shrink-0 cursor-pointer"
             >
               {th.form.editExistingBtn}
             </button>
@@ -444,9 +444,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="btn-3d-primary flex-1 min-h-[80px] px-5 py-3 rounded-2xl text-white font-extrabold text-[30px] sm:text-[34px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer disabled:opacity-60"
+            className="btn-3d-primary flex-1 min-h-[98px] px-5 py-4 rounded-2xl text-white font-extrabold text-[44px] sm:text-[50px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer disabled:opacity-60"
           >
-            <Check className="w-8 h-8 shrink-0" />
+            <Check className="w-10 h-10 shrink-0" />
             <span>{th.form.saveBtn}</span>
           </button>
 
@@ -455,9 +455,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               type="button"
               disabled={saving}
               onClick={() => void handleSubmit(true)}
-              className="btn-3d-secondary flex-1 min-h-[80px] px-5 py-3 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-200 font-extrabold text-[30px] sm:text-[34px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer disabled:opacity-60"
+              className="btn-3d-secondary flex-1 min-h-[98px] px-5 py-4 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-200 font-extrabold text-[44px] sm:text-[50px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer disabled:opacity-60"
             >
-              <Printer className="w-8 h-8 shrink-0" />
+              <Printer className="w-10 h-10 shrink-0" />
               <span>{th.form.saveAndPrintBtn}</span>
             </button>
           )}
@@ -466,7 +466,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             type="button"
             disabled={saving}
             onClick={onCancel}
-            className="btn-3d-secondary min-h-[80px] px-5 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-extrabold text-[30px] sm:text-[34px] text-center cursor-pointer"
+            className="btn-3d-secondary min-h-[98px] px-5 py-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-extrabold text-[44px] sm:text-[50px] text-center cursor-pointer"
           >
             {th.form.cancelBtn}
           </button>
@@ -476,16 +476,16 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       {/* Duplicate record confirmation modal */}
       {duplicateMatch && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800 my-auto max-h-[92vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 surface-3d border border-stone-200 dark:border-stone-800 my-auto max-h-[92vh] overflow-y-auto">
             <div className="flex items-start gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-8 h-8" />
+              <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-10 h-10" />
               </div>
               <div>
-                <h3 className="text-[32px] sm:text-[36px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
+                <h3 className="text-[46px] sm:text-[54px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                   {th.form.duplicateTitle}
                 </h3>
-                <p className="mt-2 text-[24px] sm:text-[28px] text-stone-600 dark:text-stone-300 leading-relaxed">
+                <p className="mt-2 text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 leading-snug">
                   {th.form.duplicateDesc(
                     duplicateMatch.reasons,
                     duplicateMatch.customer.name,
@@ -504,7 +504,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   setDuplicateMatch(null);
                   handlePickFromIndex(existing);
                 }}
-                className="btn-3d-primary w-full min-h-[76px] px-4 py-3 rounded-2xl text-white font-extrabold text-[28px] sm:text-[32px] text-center leading-snug cursor-pointer"
+                className="btn-3d-primary w-full min-h-[94px] px-4 py-3 rounded-2xl text-white font-extrabold text-[42px] sm:text-[48px] text-center leading-snug cursor-pointer"
               >
                 {th.form.editExistingBtn}
               </button>
@@ -516,7 +516,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                     setDuplicateMatch(null);
                     onSelectExisting(existing);
                   }}
-                  className="btn-3d-secondary w-full min-h-[72px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[28px] sm:text-[30px] text-center leading-snug cursor-pointer"
+                  className="btn-3d-secondary w-full min-h-[90px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[40px] sm:text-[44px] text-center leading-snug cursor-pointer"
                 >
                   {th.form.openExisting}
                 </button>
@@ -524,14 +524,14 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmDuplicate}
-                className="btn-3d-secondary w-full min-h-[72px] px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-extrabold text-[26px] sm:text-[30px] text-center leading-snug cursor-pointer"
+                className="btn-3d-secondary w-full min-h-[90px] px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-extrabold text-[38px] sm:text-[42px] text-center leading-snug cursor-pointer"
               >
                 {th.form.confirmSaveDuplicate}
               </button>
               <button
                 type="button"
                 onClick={() => setDuplicateMatch(null)}
-                className="min-h-[60px] text-[26px] font-bold text-stone-500 dark:text-stone-400 cursor-pointer"
+                className="min-h-[76px] text-[38px] font-bold text-stone-500 dark:text-stone-400 cursor-pointer"
               >
                 {th.form.cancelBtn}
               </button>

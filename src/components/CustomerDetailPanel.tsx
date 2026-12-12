@@ -42,17 +42,17 @@ export const CustomerDetailPanel: React.FC<CustomerDetailPanelProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="btn-3d-secondary min-h-[60px] min-w-[60px] rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-700 dark:text-stone-200 cursor-pointer shrink-0"
+              className="btn-3d-secondary min-h-[80px] min-w-[80px] rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-700 dark:text-stone-200 cursor-pointer shrink-0"
               aria-label="กลับ"
             >
-              <ArrowLeft className="w-8 h-8" />
+              <ArrowLeft className="w-10 h-10" />
             </button>
           )}
           <div className="min-w-0">
-            <h2 className="text-[42px] sm:text-[50px] font-extrabold text-stone-900 dark:text-stone-100 break-words leading-tight">
+            <h2 className="text-[62px] sm:text-[72px] font-extrabold text-stone-900 dark:text-stone-100 break-words leading-none">
               {customer.name}
             </h2>
-            <p className="text-[22px] sm:text-[26px] font-bold text-stone-600 dark:text-stone-300 tabular-nums mt-1">
+            <p className="text-[34px] sm:text-[40px] font-bold text-stone-600 dark:text-stone-300 tabular-nums mt-2 leading-snug">
               {th.customerCard.printedCount(customer.printCount)}
               {customer.lastPrintedAt && ` · ${th.customerCard.lastPrinted(formatRelativeTime(customer.lastPrintedAt))}`}
             </p>
@@ -63,41 +63,41 @@ export const CustomerDetailPanel: React.FC<CustomerDetailPanelProps> = ({
           <button
             type="button"
             onClick={() => onEdit(customer)}
-            className="btn-3d-secondary min-h-[60px] px-4 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[26px] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            className="btn-3d-secondary min-h-[82px] px-5 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[38px] inline-flex items-center gap-2.5 cursor-pointer whitespace-nowrap"
           >
-            <Pencil className="w-6 h-6 shrink-0" />
+            <Pencil className="w-8 h-8 shrink-0" />
             <span>{th.customerCard.editBtn}</span>
           </button>
           <button
             type="button"
             onClick={() => onDelete(customer)}
-            className="btn-3d-secondary min-h-[60px] min-w-[60px] px-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 font-extrabold text-[26px] inline-flex items-center justify-center cursor-pointer"
+            className="btn-3d-secondary min-h-[82px] min-w-[82px] px-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 font-extrabold text-[38px] inline-flex items-center justify-center cursor-pointer"
             aria-label={th.customerCard.deleteBtn}
             title={th.customerCard.deleteBtn}
           >
-            <Trash2 className="w-7 h-7 shrink-0" />
+            <Trash2 className="w-9 h-9 shrink-0" />
           </button>
         </div>
       </div>
 
       {/* Address & Contact details */}
-      <div className="space-y-4 pt-3 border-t border-stone-100 dark:border-stone-800">
-        <p className="text-[36px] sm:text-[44px] font-extrabold text-stone-900 dark:text-stone-100 whitespace-pre-line leading-snug break-words">
+      <div className="space-y-4 pt-4 border-t border-stone-100 dark:border-stone-800">
+        <p className="text-[54px] sm:text-[64px] font-extrabold text-stone-900 dark:text-stone-100 whitespace-pre-line leading-tight break-words">
           {customer.address}
         </p>
 
         {customer.phone.trim() && (
           <a
             href={`tel:${customer.phone.replace(/\s+/g, '')}`}
-            className="inline-flex items-center gap-3 text-[32px] sm:text-[36px] font-extrabold text-orange-700 dark:text-orange-400 hover:underline py-1"
+            className="inline-flex items-center gap-3 text-[48px] sm:text-[54px] font-extrabold text-orange-700 dark:text-orange-400 hover:underline py-1"
           >
-            <Phone className="w-8 h-8 shrink-0" />
+            <Phone className="w-10 h-10 shrink-0" />
             <span className="tabular-nums">{customer.phone}</span>
           </a>
         )}
 
         {customer.note.trim() && (
-          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 px-4 py-4 text-[28px] sm:text-[32px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug break-words">
+          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 px-4 py-4 text-[42px] sm:text-[48px] font-extrabold text-amber-900 dark:text-amber-200 leading-snug break-words">
             {th.customerCard.noteLabel}: {customer.note}
           </div>
         )}
@@ -109,9 +109,9 @@ export const CustomerDetailPanel: React.FC<CustomerDetailPanelProps> = ({
           type="button"
           disabled={isPrinting}
           onClick={() => onQuickPrint(customer)}
-          className="btn-3d-primary w-full min-h-[86px] px-5 rounded-2xl text-white font-extrabold text-[36px] sm:text-[42px] inline-flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60"
+          className="btn-3d-primary w-full min-h-[108px] px-5 rounded-2xl text-white font-extrabold text-[54px] sm:text-[62px] inline-flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60"
         >
-          <Printer className="w-10 h-10 shrink-0" />
+          <Printer className="w-12 h-12 shrink-0" />
           <span>{th.customerCard.printBtn}</span>
         </button>
 
@@ -119,9 +119,9 @@ export const CustomerDetailPanel: React.FC<CustomerDetailPanelProps> = ({
           type="button"
           disabled={isPrinting}
           onClick={() => onPrintWithNote(customer)}
-          className="btn-3d-secondary w-full min-h-[76px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[28px] sm:text-[32px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer disabled:opacity-60"
+          className="btn-3d-secondary w-full min-h-[96px] px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[42px] sm:text-[46px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer disabled:opacity-60"
         >
-          <MessageSquarePlus className="w-8 h-8 text-orange-600 dark:text-orange-400 shrink-0" />
+          <MessageSquarePlus className="w-10 h-10 text-orange-600 dark:text-orange-400 shrink-0" />
           <span>{th.customerCard.printWithNoteBtn}</span>
         </button>
       </div>

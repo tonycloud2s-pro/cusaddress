@@ -51,7 +51,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
 
   return (
     <div className="flex flex-col items-center">
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[22px] sm:text-[26px] text-stone-700 dark:text-stone-200 mb-3 px-1">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[34px] sm:text-[40px] text-stone-700 dark:text-stone-200 mb-3 px-1 leading-snug">
         <span className="font-extrabold">{th.slipPreview.title}</span>
         <span className="tabular-nums font-bold">
           {th.slipPreview.paperLabel(settings.paperWidth)} · {dimensions.w}×{dimensions.h} px
@@ -78,7 +78,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div className="h-48 flex items-center justify-center text-[24px] font-bold text-stone-500">
+            <div className="h-48 flex items-center justify-center text-[36px] font-bold text-stone-500">
               กำลังสร้างตัวอย่าง...
             </div>
           )}

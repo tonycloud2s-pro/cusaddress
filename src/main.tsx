@@ -44,8 +44,22 @@ class RootErrorBoundary extends React.Component<
 
 // Safely register service worker for offline capability without ever blocking app boot
 try {
+  if ('serviceWorker' in navigator) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+  }
   registerSW({
     immediate: true,
+    onRegisteredSW(_swUrl, registration) {
+      if (registration) {
+        void registration.update().catch(() => {});
+      }
+    },
     onRegisterError() {
       // Ignore service worker registration errors in unsupported/restricted environments
     },
