@@ -266,8 +266,9 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
     pushTextBlock(`ออเดอร์: ${cleanOrderNote}`, 35 * scale, 700, 1.28, 'left');
   }
 
-  // Bottom margin before paper feed/cut
-  totalHeight += 28;
+  // 7. Guaranteed 3 blank lines at bottom so the final printed line stays clear of the cutter/tear bar
+  const threeBlankLinesHeight = Math.round(3 * 38 * widthFactor);
+  totalHeight += threeBlankLinesHeight + 20;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -287,6 +288,10 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
     cmd.draw(ctx, cursorY);
     cursorY += cmd.height;
   }
+
+  // Tiny 2x2px anchor dot at the very bottom prevents printer firmware from trimming trailing white raster rows
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(paddingX, canvas.height - 2, 2, 2);
 
   return canvas;
 }

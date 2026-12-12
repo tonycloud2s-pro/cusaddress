@@ -29,7 +29,7 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
         style={{
           maxWidth: settings.paperWidth === 80 ? '80mm' : '58mm',
           margin: '0 auto',
-          paddingBottom: '48px',
+          paddingBottom: '12px',
           fontFamily: "'Noto Sans Thai', 'Sarabun', sans-serif",
           color: '#000000',
         }}
@@ -115,6 +115,14 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
             ออเดอร์: {orderNote.trim()}
           </div>
         )}
+
+        {/* 3 explicit blank lines at the end for tear/cut clearance */}
+        <div aria-hidden="true" style={{ fontSize: '18pt', lineHeight: 1.5, userSelect: 'none' }}>
+          <div>&nbsp;</div>
+          <div>&nbsp;</div>
+          <div>&nbsp;</div>
+          <div style={{ fontSize: '4pt', lineHeight: 1 }}>.</div>
+        </div>
       </div>
     </div>
   );

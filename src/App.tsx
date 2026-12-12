@@ -325,7 +325,7 @@ export default function App() {
 
         const bytes = canvasToEscPosRaster(canvas, {
           autoCut: settings.autoCut,
-          feedLines: 7,
+          feedLines: 4,
         });
 
         await blePrinter.sendBytes(bytes);
