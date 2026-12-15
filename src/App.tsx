@@ -17,6 +17,7 @@ import { CustomerCard } from './components/CustomerCard';
 import { CustomerDetailPanel } from './components/CustomerDetailPanel';
 import { CustomerFormModal } from './components/CustomerFormModal';
 import { GrabFoodOrderPanel } from './components/GrabFoodOrderPanel';
+import { NumericKeypad, type NumericKeypadTarget } from './components/NumericKeypad';
 import {
   DeleteConfirmModal,
   OrderNoteModal,
@@ -153,12 +154,16 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const grabInputRef = useRef<HTMLInputElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
   const lastPrinterIdRef = useRef<string | null>(readCachedStorage(LAST_PRINTER_STORAGE_KEY));
   const lastPrinterNameRef = useRef<string | null>(readCachedStorage(LAST_PRINTER_NAME_STORAGE_KEY));
   const [lockedShellHeight, setLockedShellHeight] = useState<number | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [lastPrintedGrabCode, setLastPrintedGrabCode] = useState<string | null>(null);
+  const [grabOrderInput, setGrabOrderInput] = useState('');
+  const [activeNumericTarget, setActiveNumericTarget] = useState<NumericKeypadTarget>('search');
+  const [searchSystemKeyboard, setSearchSystemKeyboard] = useState(false);
   const [grabInputFocused, setGrabInputFocused] = useState(false);
   const baseViewportHeightRef = useRef<number>(
     typeof window !== 'undefined' ? window.innerHeight : 0
@@ -585,6 +590,75 @@ export default function App() {
     [executePrintJob, showToast]
   );
 
+  const handleKeypadSelectTarget = useCallback((target: NumericKeypadTarget) => {
+    setActiveNumericTarget(target);
+    if (target === 'grab') {
+      setSearchSystemKeyboard(false);
+      grabInputRef.current?.focus();
+    } else {
+      searchInputRef.current?.focus();
+    }
+  }, []);
+
+  const handleKeypadKeyPress = useCallback(
+    (char: string) => {
+      setSearchSystemKeyboard(false);
+      if (activeNumericTarget === 'grab') {
+        if (char === '/') return;
+        setGrabOrderInput((prev) => prev + char);
+        grabInputRef.current?.focus();
+      } else {
+        setSearchInput((prev) => prev + char);
+        searchInputRef.current?.focus();
+      }
+    },
+    [activeNumericTarget]
+  );
+
+  const handleKeypadBackspace = useCallback(() => {
+    if (activeNumericTarget === 'grab') {
+      setGrabOrderInput((prev) => prev.slice(0, -1));
+      grabInputRef.current?.focus();
+    } else {
+      setSearchInput((prev) => prev.slice(0, -1));
+      searchInputRef.current?.focus();
+    }
+  }, [activeNumericTarget]);
+
+  const handleKeypadClearActive = useCallback(() => {
+    if (activeNumericTarget === 'grab') {
+      setGrabOrderInput('');
+      grabInputRef.current?.focus();
+    } else {
+      setSearchInput('');
+      setDebouncedSearch('');
+      setVisibleLimit(PAGE_SIZE);
+      searchInputRef.current?.focus();
+    }
+  }, [activeNumericTarget]);
+
+  const handleToggleSystemKeyboard = useCallback(() => {
+    setSearchSystemKeyboard((prev) => {
+      const next = !prev;
+      if (next) {
+        setActiveNumericTarget('search');
+        window.setTimeout(() => {
+          searchInputRef.current?.focus();
+        }, 30);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleKeypadPrintGrab = useCallback(() => {
+    const normalized = grabOrderInput.trim().replace(/^gf-/i, '').trim();
+    if (!normalized) {
+      handlePrintGrabOrder('');
+      return;
+    }
+    handlePrintGrabOrder(`GF-${normalized}`);
+  }, [grabOrderInput, handlePrintGrabOrder]);
+
   const handleTestPrint = useCallback(() => {
     const testCustomer: Customer = {
       id: 'test-print',
@@ -879,9 +953,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* Workspace: Scrollable Main App above + GrabFood Order Printer docked flush at bottom */}
+      {/* Workspace: Scrollable Main App above + Permanent Numeric Keypad docked at bottom */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        {/* Upper Scrollable Delivery Address Printer App */}
+        {/* Upper Scrollable Customer Address Print Card + Attached GrabFood Card */}
         <main
           ref={mainScrollRef}
           style={
@@ -897,7 +971,7 @@ export default function App() {
               }, 150);
             }
           }}
-          className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-6"
+          className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-4"
         >
         {activeTab === 'customers' && (
           <>
@@ -919,73 +993,148 @@ export default function App() {
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left Column: Search + Frequent + Customer List */}
-                <div className="lg:col-span-7 space-y-4">
-                  {/* Always-visible big Search Bar + Clear ("ลบ") button */}
-                  <div className="flex items-stretch gap-2.5 sm:gap-3">
-                    <div className="relative flex-1 min-w-0">
-                      <Search className="w-11 h-11 sm:w-12 sm:h-12 text-orange-600 dark:text-orange-400 absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        ref={searchInputRef}
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        enterKeyHint="search"
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder={th.search.placeholder}
-                        aria-label={th.search.placeholder}
-                        className="w-full min-h-[164px] sm:min-h-[184px] pl-18 sm:pl-22 pr-5 py-6 rounded-3xl bg-white dark:bg-stone-900 border-2 border-orange-300 dark:border-stone-700 text-[56px] sm:text-[68px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[34px] sm:placeholder:text-[40px] placeholder:font-bold placeholder:text-stone-400 surface-3d focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500"
-                      />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+                {/* Left Column: Customer Address Print Card + GrabFood Card attached below */}
+                <div className="lg:col-span-7 space-y-3 sm:space-y-4">
+                  {/* Card 1: Customer Address Search & Print Card */}
+                  <section
+                    aria-label={th.home.customerCardTitle}
+                    onClick={() => setActiveNumericTarget('search')}
+                    className={`rounded-3xl p-3 sm:p-4 surface-3d border-2 transition-colors space-y-2.5 ${
+                      activeNumericTarget === 'search'
+                        ? 'bg-white dark:bg-stone-900 border-orange-400 dark:border-orange-500 ring-4 ring-orange-500/15'
+                        : 'bg-white dark:bg-stone-900 border-stone-200/80 dark:border-stone-800'
+                    }`}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-[24px] sm:text-[30px] font-extrabold text-orange-700 dark:text-orange-400 leading-none">
+                        {th.home.customerCardTitle}
+                      </h2>
+                      {!loadingDb && (
+                        <span className="text-[20px] sm:text-[24px] font-bold text-stone-500 dark:text-stone-400 tabular-nums leading-none">
+                          {th.home.totalCustomers(customers.length)}
+                        </span>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchInput('');
-                        setDebouncedSearch('');
-                        setVisibleLimit(PAGE_SIZE);
-                        searchInputRef.current?.focus();
-                      }}
-                      aria-label={th.search.clear}
-                      title={th.search.clear}
-                      className={`shrink-0 min-h-[164px] sm:min-h-[184px] px-5 sm:px-7 rounded-3xl border-2 font-extrabold text-[38px] sm:text-[46px] inline-flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors surface-3d ${
-                        searchInput
-                          ? 'bg-red-600 hover:bg-red-700 border-red-700 text-white shadow-md'
-                          : 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700'
-                      }`}
-                    >
-                      <X className="w-10 h-10 sm:w-12 sm:h-12 shrink-0" />
-                      <span className="leading-none">ลบ</span>
-                    </button>
-                  </div>
+
+                    {/* Search Bar + Clear ("ลบ") button */}
+                    <div className="flex items-stretch gap-2 sm:gap-3">
+                      <div className="relative flex-1 min-w-0">
+                        <Search className="w-8 h-8 sm:w-10 sm:h-10 text-orange-600 dark:text-orange-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          ref={searchInputRef}
+                          type="text"
+                          inputMode={searchSystemKeyboard ? 'text' : 'none'}
+                          enterKeyHint="search"
+                          value={searchInput}
+                          onChange={(e) => setSearchInput(e.target.value)}
+                          onFocus={() => setActiveNumericTarget('search')}
+                          onBlur={() => setSearchSystemKeyboard(false)}
+                          placeholder={th.search.placeholder}
+                          aria-label={th.search.placeholder}
+                          className="w-full min-h-[76px] sm:min-h-[88px] pl-13 sm:pl-16 pr-3.5 py-3 rounded-2xl bg-stone-50 dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[36px] min-[400px]:text-[42px] sm:text-[50px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[24px] min-[400px]:placeholder:text-[26px] sm:placeholder:text-[32px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500 leading-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSearchInput('');
+                          setDebouncedSearch('');
+                          setVisibleLimit(PAGE_SIZE);
+                          setActiveNumericTarget('search');
+                          searchInputRef.current?.focus();
+                        }}
+                        aria-label={th.search.clear}
+                        title={th.search.clear}
+                        className={`shrink-0 min-h-[76px] sm:min-h-[88px] px-4 sm:px-6 rounded-2xl border-2 font-extrabold text-[28px] sm:text-[34px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                          searchInput
+                            ? 'bg-red-600 hover:bg-red-700 border-red-700 text-white shadow-sm'
+                            : 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700'
+                        }`}
+                      >
+                        <X className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+                        <span className="leading-none">ลบ</span>
+                      </button>
+                    </div>
+
+                    {/* Compact quick list buttons right inside Customer Print Card */}
+                    {!loadingDb && customers.length > 0 && !hasSearchQuery && (
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowAllCustomers((prev) => {
+                              const next = !prev;
+                              if (next) {
+                                setShowRecentQuickList(false);
+                                setVisibleLimit(PAGE_SIZE);
+                              }
+                              return next;
+                            });
+                          }}
+                          className="btn-3d-secondary flex-1 min-w-[160px] min-h-[52px] px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-[22px] sm:text-[26px] font-extrabold inline-flex items-center justify-center gap-2 text-center leading-tight cursor-pointer"
+                        >
+                          <Users className="w-6 h-6 text-orange-600 dark:text-orange-400 shrink-0" />
+                          <span className="truncate">
+                            {showAllCustomers
+                              ? th.search.hideAllBtn
+                              : th.search.showAllBtn(customers.length)}
+                          </span>
+                        </button>
+
+                        {frequentCustomers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowRecentQuickList((prev) => {
+                                const next = !prev;
+                                if (next) setShowAllCustomers(false);
+                                return next;
+                              });
+                            }}
+                            className={`min-h-[52px] px-3.5 py-2 rounded-xl border text-[22px] sm:text-[26px] font-extrabold text-center leading-tight cursor-pointer transition-colors ${
+                              showRecentQuickList
+                                ? 'bg-orange-100 dark:bg-orange-950/50 border-orange-400 text-orange-800 dark:text-orange-300'
+                                : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200 dark:border-stone-700 text-orange-700 dark:text-orange-400 hover:bg-orange-50'
+                            }`}
+                          >
+                            {showRecentQuickList ? th.search.hideRecentBtn : th.search.showRecentBtn}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </section>
 
                   {/* 7-Day Backup Reminder Banner */}
                   {showBackupReminder && !debouncedSearch && (
-                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        <AlertCircle className="w-10 h-10 text-amber-600 dark:text-amber-400 shrink-0 mt-1" />
+                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-8 h-8 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                         <div className="min-w-0">
-                          <p className="text-[38px] sm:text-[42px] font-extrabold text-amber-900 dark:text-amber-200 leading-tight">
+                          <p className="text-[26px] sm:text-[30px] font-extrabold text-amber-900 dark:text-amber-200 leading-tight">
                             {th.home.backupReminderTitle}
                           </p>
-                          <p className="text-[32px] sm:text-[36px] text-amber-800 dark:text-amber-300/90 mt-1.5 leading-snug">
+                          <p className="text-[22px] sm:text-[26px] text-amber-800 dark:text-amber-300/90 mt-1 leading-snug">
                             {th.home.backupReminderDesc}
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => setActiveTab('settings')}
-                          className="min-h-[76px] px-6 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[32px] sm:text-[36px] font-extrabold text-center leading-snug cursor-pointer"
+                          className="min-h-[56px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[24px] sm:text-[28px] font-extrabold text-center leading-snug cursor-pointer"
                         >
                           {th.home.backupNow}
                         </button>
                         <button
                           type="button"
                           onClick={() => setReminderDismissed(true)}
-                          className="min-h-[76px] px-4 py-3 text-[32px] sm:text-[36px] font-bold text-amber-800 dark:text-amber-300 text-center leading-snug cursor-pointer"
+                          className="min-h-[56px] px-3 py-2 text-[24px] sm:text-[28px] font-bold text-amber-800 dark:text-amber-300 text-center leading-snug cursor-pointer"
                         >
                           {th.home.dismissReminder}
                         </button>
@@ -994,41 +1143,34 @@ export default function App() {
                   )}
 
                   {loadingDb ? (
-                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-10 text-center surface-3d border border-stone-200/80 dark:border-stone-800">
-                      <Loader2 className="w-16 h-16 animate-spin text-orange-600 mx-auto" />
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800">
+                      <Loader2 className="w-12 h-12 animate-spin text-orange-600 mx-auto" />
                     </div>
                   ) : customers.length === 0 ? (
                     /* Helpful First-Time Empty State */
-                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-5">
-                      <div className="w-24 h-24 mx-auto rounded-3xl bg-orange-50 dark:bg-orange-950/40 flex items-center justify-center border border-orange-200/70 dark:border-orange-900/50">
-                        <svg viewBox="0 0 64 64" className="w-14 h-14" fill="none">
-                          <rect x="12" y="24" width="40" height="24" rx="6" fill="#ea580c" />
-                          <rect x="18" y="10" width="28" height="18" rx="3" fill="#fff7ed" stroke="#ea580c" strokeWidth="2.5" />
-                          <path d="M22 40H42V54L38 51L34 54L30 51L26 54L22 51V40Z" fill="#ffffff" stroke="#292524" strokeWidth="2" />
-                        </svg>
-                      </div>
-                      <h2 className="text-[50px] sm:text-[60px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-6 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
+                      <h3 className="text-[36px] sm:text-[44px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                         {th.emptyState.title}
-                      </h2>
-                      <p className="text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-snug">
+                      </h3>
+                      <p className="text-[26px] sm:text-[32px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-snug">
                         {th.emptyState.description}
                       </p>
-                      <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+                      <div className="pt-1 flex flex-col sm:flex-row gap-3 justify-center">
                         <button
                           type="button"
                           onClick={() => {
                             setEditingCustomer(null);
                             setActiveTab('add');
                           }}
-                          className="btn-3d-primary min-h-[96px] px-6 py-4 rounded-2xl text-white font-extrabold text-[42px] sm:text-[48px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer"
+                          className="btn-3d-primary min-h-[72px] px-5 py-3 rounded-2xl text-white font-extrabold text-[28px] sm:text-[34px] inline-flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
                         >
-                          <Plus className="w-10 h-10 shrink-0" />
+                          <Plus className="w-8 h-8 shrink-0" />
                           <span>{th.emptyState.addFirstBtn}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleLoadSamples()}
-                          className="btn-3d-secondary min-h-[96px] px-6 py-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-[38px] sm:text-[44px] text-center leading-snug cursor-pointer"
+                          className="btn-3d-secondary min-h-[72px] px-5 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-bold text-[26px] sm:text-[32px] text-center leading-snug cursor-pointer"
                         >
                           {th.emptyState.loadSampleBtn}
                         </button>
@@ -1036,77 +1178,24 @@ export default function App() {
                     </div>
                   ) : (
                     <>
-                      {/* Requirement 2: Do NOT list all customers by default; provide "ดูลูกค้าทั้งหมด" button */}
                       {!hasSearchQuery ? (
-                        <div className="space-y-4">
-                          <div className="bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-7 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
-                            <div className="w-22 h-22 mx-auto rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center border border-orange-200/70 dark:border-orange-900/50">
-                              <Search className="w-11 h-11" />
-                            </div>
-                            <h2 className="text-[50px] sm:text-[60px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
-                              {th.search.promptTitle}
-                            </h2>
-                            <p className="text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 max-w-xl mx-auto leading-snug tabular-nums">
-                              {th.search.promptDesc(customers.length)}
-                            </p>
-
-                            <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setShowAllCustomers((prev) => {
-                                    const next = !prev;
-                                    if (next) {
-                                      setShowRecentQuickList(false);
-                                      setVisibleLimit(PAGE_SIZE);
-                                    }
-                                    return next;
-                                  });
-                                }}
-                                className="btn-3d-secondary min-h-[96px] px-5 py-4 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-[42px] sm:text-[48px] font-extrabold inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer"
-                              >
-                                <Users className="w-10 h-10 text-orange-600 dark:text-orange-400 shrink-0" />
-                                <span>
-                                  {showAllCustomers
-                                    ? th.search.hideAllBtn
-                                    : th.search.showAllBtn(customers.length)}
-                                </span>
-                              </button>
-
-                              {frequentCustomers.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setShowRecentQuickList((prev) => {
-                                      const next = !prev;
-                                      if (next) setShowAllCustomers(false);
-                                      return next;
-                                    });
-                                  }}
-                                  className="min-h-[80px] px-4 py-3 text-[36px] sm:text-[42px] font-extrabold text-orange-700 dark:text-orange-400 hover:underline text-center leading-snug cursor-pointer"
-                                >
-                                  {showRecentQuickList ? th.search.hideRecentBtn : th.search.showRecentBtn}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
+                        <>
                           {showAllCustomers && (
                             <section className="space-y-3">
                               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                                <h2 className="text-[38px] sm:text-[44px] font-extrabold text-stone-700 dark:text-stone-200 leading-tight">
+                                <h2 className="text-[32px] sm:text-[38px] font-extrabold text-stone-700 dark:text-stone-200 leading-tight">
                                   {th.home.allCustomersTitle} · {th.home.totalCustomers(customers.length)}
                                 </h2>
                                 <button
                                   type="button"
                                   onClick={() => setShowAllCustomers(false)}
-                                  className="min-h-[64px] px-2 text-[32px] sm:text-[36px] font-bold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
+                                  className="min-h-[48px] px-2 text-[26px] sm:text-[30px] font-bold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
                                 >
                                   {th.search.hideAllBtn}
                                 </button>
                               </div>
 
-                              <div className="space-y-3">
+                              <div className="space-y-2.5">
                                 {sortedAllCustomers.slice(0, visibleLimit).map((customer) => (
                                   <CustomerCard
                                     key={`all-${customer.id}`}
@@ -1129,7 +1218,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                                    className="btn-3d-secondary w-full min-h-[92px] px-4 py-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[40px] sm:text-[46px] text-center leading-snug cursor-pointer"
+                                    className="btn-3d-secondary w-full min-h-[76px] px-4 py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[32px] sm:text-[38px] text-center leading-snug cursor-pointer"
                                   >
                                     {th.search.loadMore(sortedAllCustomers.length - visibleLimit)}
                                   </button>
@@ -1140,10 +1229,10 @@ export default function App() {
 
                           {showRecentQuickList && frequentCustomers.length > 0 && (
                             <section className="space-y-3">
-                              <h2 className="text-[38px] sm:text-[44px] font-extrabold text-stone-700 dark:text-stone-200 px-1 leading-tight">
+                              <h2 className="text-[32px] sm:text-[38px] font-extrabold text-stone-700 dark:text-stone-200 px-1 leading-tight">
                                 {th.home.frequentTitle}
                               </h2>
-                              <div className="space-y-3.5">
+                              <div className="space-y-3">
                                 {frequentCustomers.map((customer) => (
                                   <CustomerCard
                                     key={`recent-${customer.id}`}
@@ -1163,22 +1252,22 @@ export default function App() {
                               </div>
                             </section>
                           )}
-                        </div>
+                        </>
                       ) : (
                         <>
                           {/* Search Count Header */}
-                          <div className="flex items-center justify-between px-1 pt-1">
-                            <h2 className="text-[38px] sm:text-[44px] font-extrabold text-stone-700 dark:text-stone-200 leading-tight">
+                          <div className="flex items-center justify-between px-1">
+                            <h2 className="text-[30px] sm:text-[36px] font-extrabold text-stone-700 dark:text-stone-200 leading-tight">
                               {th.search.resultsCount(visibleCustomers.length, filteredCustomers.length)}
                             </h2>
                           </div>
 
                           {filteredCustomers.length === 0 ? (
-                            <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-4">
-                              <h3 className="text-[46px] sm:text-[54px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
+                            <div className="bg-white dark:bg-stone-900 rounded-3xl p-5 text-center surface-3d border border-stone-200/80 dark:border-stone-800 space-y-3">
+                              <h3 className="text-[36px] sm:text-[42px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
                                 {th.search.noResultsTitle}
                               </h3>
-                              <p className="text-[36px] sm:text-[40px] text-stone-600 dark:text-stone-300 leading-snug">
+                              <p className="text-[26px] sm:text-[30px] text-stone-600 dark:text-stone-300 leading-snug">
                                 {th.search.noResultsDesc}
                               </p>
                               <button
@@ -1187,14 +1276,14 @@ export default function App() {
                                   setEditingCustomer(null);
                                   setActiveTab('add');
                                 }}
-                                className="btn-3d-primary min-h-[92px] px-5 py-4 rounded-2xl text-white font-extrabold text-[40px] sm:text-[46px] inline-flex items-center justify-center gap-3 text-center leading-snug cursor-pointer break-words"
+                                className="btn-3d-primary min-h-[76px] px-5 py-3 rounded-2xl text-white font-extrabold text-[30px] sm:text-[36px] inline-flex items-center justify-center gap-2.5 text-center leading-snug cursor-pointer break-words"
                               >
-                                <UserPlus className="w-10 h-10 shrink-0" />
+                                <UserPlus className="w-8 h-8 shrink-0" />
                                 <span>{th.search.addWithSearchName(debouncedSearch.trim())}</span>
                               </button>
                             </div>
                           ) : (
-                            <div className="space-y-3.5">
+                            <div className="space-y-3">
                               {visibleCustomers.map((customer) => (
                                 <CustomerCard
                                   key={customer.id}
@@ -1216,7 +1305,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                                  className="btn-3d-secondary w-full min-h-[92px] px-4 py-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[40px] sm:text-[46px] text-center leading-snug cursor-pointer"
+                                  className="btn-3d-secondary w-full min-h-[76px] px-4 py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 font-extrabold text-[32px] sm:text-[38px] text-center leading-snug cursor-pointer"
                                 >
                                   {th.search.loadMore(filteredCustomers.length - visibleLimit)}
                                 </button>
@@ -1227,10 +1316,27 @@ export default function App() {
                       )}
                     </>
                   )}
+
+                  {/* Card 2: GrabFood Order Number Printer attached directly below Customer Card */}
+                  <GrabFoodOrderPanel
+                    orderInput={grabOrderInput}
+                    isActiveTarget={activeNumericTarget === 'grab'}
+                    useSystemKeyboard={false}
+                    inputRef={grabInputRef}
+                    isPrinting={printerStatus.state === 'printing'}
+                    lastPrintedCode={lastPrintedGrabCode}
+                    onOrderInputChange={setGrabOrderInput}
+                    onSelectTarget={() => {
+                      setSearchSystemKeyboard(false);
+                      setActiveNumericTarget('grab');
+                    }}
+                    onPrintOrder={handlePrintGrabOrder}
+                    onInputFocusChange={setGrabInputFocused}
+                  />
                 </div>
 
-                {/* Right Column (Tablet / Desktop 2-column layout): Detail + Live Slip Preview */}
-                <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2">
+                {/* Right Column (Tablet / Desktop 2-column layout): Detail + Permanent Numeric Keypad */}
+                <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2 space-y-4">
                   {selectedCustomer ? (
                     <CustomerDetailPanel
                       customer={selectedCustomer}
@@ -1245,10 +1351,25 @@ export default function App() {
                       onDelete={(c) => setDeleteTarget(c)}
                     />
                   ) : (
-                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-8 text-center surface-3d border border-stone-200/80 dark:border-stone-800 text-[34px] font-semibold text-stone-500 dark:text-stone-400 leading-relaxed">
+                    <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 text-center surface-3d border border-stone-200/80 dark:border-stone-800 text-[30px] font-semibold text-stone-500 dark:text-stone-400 leading-relaxed">
                       {th.home.selectCustomerHint}
                     </div>
                   )}
+
+                  <div className="rounded-3xl p-3 bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 surface-3d">
+                    <NumericKeypad
+                      activeTarget={activeNumericTarget}
+                      useSystemKeyboard={searchSystemKeyboard}
+                      canPrintGrab={grabOrderInput.trim().replace(/^gf-/i, '').trim().length > 0}
+                      isPrinting={printerStatus.state === 'printing'}
+                      onSelectTarget={handleKeypadSelectTarget}
+                      onKeyPress={handleKeypadKeyPress}
+                      onBackspace={handleKeypadBackspace}
+                      onClearActive={handleKeypadClearActive}
+                      onToggleSystemKeyboard={handleToggleSystemKeyboard}
+                      onPrintGrabOrder={handleKeypadPrintGrab}
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -1299,29 +1420,23 @@ export default function App() {
         )}
         </main>
 
-        {/* Bottom-Docked GrabFood Order Number Printer */}
-        <div
-          style={
-            keyboardInset > 0 && grabInputFocused
-              ? {
-                  marginBottom: `${
-                    Math.max(
-                      0,
-                      keyboardInset - (typeof window !== 'undefined' && window.innerWidth < 1024 ? 104 : 0)
-                    ) + 8
-                  }px`,
-                }
-              : undefined
-          }
-          className="shrink-0 w-full border-t-4 border-emerald-500/85 dark:border-emerald-700 bg-emerald-50/95 dark:bg-stone-950/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 shadow-[0_-6px_20px_-6px_rgba(0,0,0,0.08)]"
-        >
-          <GrabFoodOrderPanel
-            isPrinting={printerStatus.state === 'printing'}
-            lastPrintedCode={lastPrintedGrabCode}
-            onPrintOrder={handlePrintGrabOrder}
-            onInputFocusChange={setGrabInputFocused}
-          />
-        </div>
+        {/* Permanent Bottom Numeric Keypad (shown on Home/Print view on Mobile & Tablet) */}
+        {activeTab === 'customers' && !mobileDetailOpen && (
+          <div className="lg:hidden shrink-0 w-full border-t-2 border-stone-200 dark:border-stone-800 bg-stone-100/95 dark:bg-stone-950/95 backdrop-blur-md px-2.5 sm:px-6 pt-2 pb-2 shadow-[0_-6px_20px_-6px_rgba(0,0,0,0.08)]">
+            <NumericKeypad
+              activeTarget={activeNumericTarget}
+              useSystemKeyboard={searchSystemKeyboard}
+              canPrintGrab={grabOrderInput.trim().replace(/^gf-/i, '').trim().length > 0}
+              isPrinting={printerStatus.state === 'printing'}
+              onSelectTarget={handleKeypadSelectTarget}
+              onKeyPress={handleKeypadKeyPress}
+              onBackspace={handleKeypadBackspace}
+              onClearActive={handleKeypadClearActive}
+              onToggleSystemKeyboard={handleToggleSystemKeyboard}
+              onPrintGrabOrder={handleKeypadPrintGrab}
+            />
+          </div>
+        )}
       </div>
 
       {/* Locked Mobile Bottom Navigation Bar */}

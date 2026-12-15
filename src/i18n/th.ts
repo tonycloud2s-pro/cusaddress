@@ -63,6 +63,7 @@ export const th = {
     dismissReminder: 'ไว้ทีหลัง',
     selectCustomerHint: 'ค้นหาและเลือกลูกค้าทางซ้ายเพื่อดูตัวอย่างใบปะหน้าหรือสั่งพิมพ์',
     totalCustomers: (count: number) => `ทั้งหมด ${count.toLocaleString()} ราย`,
+    customerCardTitle: 'พิมพ์ที่อยู่ลูกค้า',
   },
 
   emptyState: {
@@ -250,6 +251,18 @@ export const th = {
     emptyOrderToast: 'กรุณาใส่เลขที่ออเดอร์ก่อนสั่งพิมพ์',
     printedToast: (code: string) => `ส่งพิมพ์ใบออเดอร์ ${code} เรียบร้อย`,
     lastPrintedLabel: (code: string) => `พิมพ์ล่าสุด: ${code}`,
+  },
+
+  keypad: {
+    ariaLabel: 'แป้นพิมพ์ตัวเลขถาวร',
+    targetSearch: 'ค้นหาที่อยู่',
+    targetGrab: 'เลข GF-',
+    thaiKeyboard: 'ก-ฮ',
+    numKeyboard: '123',
+    backspace: 'ลบทีละตัว',
+    clear: 'ล้าง',
+    printGrab: 'พิมพ์ GF-',
+    switchToGrab: 'ไป GF-',
   },
 } as const;
 
