@@ -104,12 +104,14 @@ interface DrawCommand {
 }
 
 /**
- * Prefix house number with "บ้านเลขที่ " unless already prefixed.
+ * Prefix house number with "บ้าน - " unless already prefixed.
  */
 export function formatHouseNumberForSlip(raw: string): string {
   const clean = raw.trim();
   if (!clean) return '';
-  return /^บ้านเลขที่/.test(clean) ? clean : `บ้านเลขที่ ${clean}`;
+  if (/^บ้าน\s*-/.test(clean)) return clean;
+  const withoutOldPrefix = clean.replace(/^บ้านเลขที่\s*/, '').trim();
+  return `บ้าน - ${withoutOldPrefix || clean}`;
 }
 
 /**

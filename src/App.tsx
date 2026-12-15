@@ -209,11 +209,7 @@ export default function App() {
     });
 
     const handleResumeReconnect = () => {
-      if (!blePrinter.isConnected()) {
-        void blePrinter.tryAutoReconnect(lastPrinterIdRef.current, {
-          deviceName: lastPrinterNameRef.current,
-        });
-      }
+      blePrinter.onAppForegrounded(lastPrinterIdRef.current, lastPrinterNameRef.current);
     };
 
     const handleBeforeUnload = () => {

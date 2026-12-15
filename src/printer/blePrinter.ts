@@ -116,8 +116,7 @@ class BleThermalPrinterManager {
   private startKeepAliveWatchdog() {
     if (typeof window === 'undefined' || this.keepAliveTimer !== null) return;
 
-    // Periodic non-printing GATT supervision + background reconnect watchdog
-    // keeps BLE alive while switching to other apps until the user closes this app.
+    // Lightweight watchdog: detect silent GATT drops and reconnect automatically.
     this.keepAliveTimer = window.setInterval(() => {
       if (this.manualDisconnect || !this.isBluetoothSupported()) return;
       if (this.state === 'printing' || this.state === 'connecting') return;
@@ -126,18 +125,8 @@ class BleThermalPrinterManager {
         void this.tryAutoReconnect(this.lastKnownDeviceId, {
           deviceName: this.lastKnownDeviceName,
         });
-        return;
       }
-
-      const gatt = this.device?.gatt;
-      if (gatt?.connected) {
-        gatt.getPrimaryServices().catch(() => {
-          if (!this.manualDisconnect && !this.isConnected()) {
-            this.handleDisconnected();
-          }
-        });
-      }
-    }, 15000);
+    }, 8000);
   }
 
   private scheduleAutoReconnect(delayMs?: number) {
@@ -419,17 +408,39 @@ class BleThermalPrinterManager {
   }
 
   /**
-   * Ensure connection right before printing (silently reconnects if GATT slept).
+   * Called when user switches back to the app: reset backoff and reconnect immediately if dropped.
+   */
+  onAppForegrounded(lastDeviceId?: string | null, lastDeviceName?: string | null): void {
+    if (lastDeviceId) this.lastKnownDeviceId = lastDeviceId;
+    if (lastDeviceName) this.lastKnownDeviceName = lastDeviceName;
+    if (this.manualDisconnect || this.isConnected()) return;
+    this.reconnectAttempts = 0;
+    this.clearReconnectTimer();
+    void this.tryAutoReconnect(this.lastKnownDeviceId, {
+      deviceName: this.lastKnownDeviceName,
+    });
+  }
+
+  /**
+   * Ensure connection right before printing (retries silently in foreground if Android paused GATT).
    */
   async ensureConnected(
     lastDeviceId?: string | null,
     lastDeviceName?: string | null
   ): Promise<boolean> {
     if (this.isConnected()) return true;
-    const res = await this.tryAutoReconnect(lastDeviceId, {
+    this.reconnectAttempts = 0;
+    let res = await this.tryAutoReconnect(lastDeviceId, {
       force: true,
       deviceName: lastDeviceName,
     });
+    if (!res || !this.isConnected()) {
+      await sleep(300);
+      res = await this.tryAutoReconnect(lastDeviceId, {
+        force: true,
+        deviceName: lastDeviceName,
+      });
+    }
     return Boolean(res && this.isConnected());
   }
 
