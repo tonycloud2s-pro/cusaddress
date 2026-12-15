@@ -54,6 +54,7 @@ class BleThermalPrinterManager {
   private manualDisconnect = false;
   private reconnectingPromise: Promise<{ id: string; name: string } | null> | null = null;
   private reconnectTimer: number | null = null;
+  private keepAliveTimer: number | null = null;
   private reconnectAttempts = 0;
   private watchedDevices = new WeakSet<BluetoothDevice>();
 
@@ -105,6 +106,40 @@ class BleThermalPrinterManager {
     }
   }
 
+  private clearKeepAliveWatchdog() {
+    if (this.keepAliveTimer !== null) {
+      window.clearInterval(this.keepAliveTimer);
+      this.keepAliveTimer = null;
+    }
+  }
+
+  private startKeepAliveWatchdog() {
+    if (typeof window === 'undefined' || this.keepAliveTimer !== null) return;
+
+    // Periodic non-printing GATT supervision + background reconnect watchdog
+    // keeps BLE alive while switching to other apps until the user closes this app.
+    this.keepAliveTimer = window.setInterval(() => {
+      if (this.manualDisconnect || !this.isBluetoothSupported()) return;
+      if (this.state === 'printing' || this.state === 'connecting') return;
+
+      if (!this.isConnected()) {
+        void this.tryAutoReconnect(this.lastKnownDeviceId, {
+          deviceName: this.lastKnownDeviceName,
+        });
+        return;
+      }
+
+      const gatt = this.device?.gatt;
+      if (gatt?.connected) {
+        gatt.getPrimaryServices().catch(() => {
+          if (!this.manualDisconnect && !this.isConnected()) {
+            this.handleDisconnected();
+          }
+        });
+      }
+    }, 15000);
+  }
+
   private scheduleAutoReconnect(delayMs?: number) {
     if (
       typeof window === 'undefined' ||
@@ -112,10 +147,6 @@ class BleThermalPrinterManager {
       this.isConnected() ||
       !this.isBluetoothSupported()
     ) {
-      return;
-    }
-
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       return;
     }
 
@@ -215,6 +246,8 @@ class BleThermalPrinterManager {
     this.manualDisconnect = false;
     this.reconnectAttempts = 0;
     this.clearReconnectTimer();
+    this.armAdvertisementWatcher(device);
+    this.startKeepAliveWatchdog();
     this.writeCharacteristic = foundChar;
     this.setState('connected');
 
@@ -403,6 +436,7 @@ class BleThermalPrinterManager {
   disconnect(): void {
     this.manualDisconnect = true;
     this.clearReconnectTimer();
+    this.clearKeepAliveWatchdog();
     try {
       if (this.device?.gatt?.connected) {
         this.device.gatt.disconnect();
@@ -412,6 +446,22 @@ class BleThermalPrinterManager {
     }
     this.writeCharacteristic = null;
     this.setState(this.isBluetoothSupported() ? 'disconnected' : 'unsupported');
+  }
+
+  /**
+   * Release active BLE connection only when the app is actually being closed.
+   */
+  closeConnectionOnExit(): void {
+    this.clearReconnectTimer();
+    this.clearKeepAliveWatchdog();
+    try {
+      if (this.device?.gatt?.connected) {
+        this.device.gatt.disconnect();
+      }
+    } catch {
+      // ignore disconnect errors on page unload
+    }
+    this.writeCharacteristic = null;
   }
 
   isConnected(): boolean {

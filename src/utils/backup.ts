@@ -195,7 +195,7 @@ function sanitizeCustomerRecord(raw: Record<string, unknown>): Customer | null {
   const rawAddress = typeof raw.address === 'string' ? raw.address.trim() : '';
 
   const address = rawAddress || composeAddress(rawHouse, rawVillage);
-  if (!name || !address) return null;
+  if (!address && !name) return null;
 
   const derived = extractAddressParts({
     houseNumber: rawHouse || undefined,
@@ -301,7 +301,7 @@ export async function parseBackupFile(file: File): Promise<ParsedBackupResult> {
   const idxCreatedAt = findCol(['createdat']);
   const idxUpdatedAt = findCol(['updatedat']);
 
-  if (idxName === -1 || (idxAddress === -1 && idxHouse === -1)) {
+  if (idxAddress === -1 && idxHouse === -1 && idxName === -1) {
     throw new Error('INVALID_BACKUP_FORMAT');
   }
 
@@ -314,7 +314,7 @@ export async function parseBackupFile(file: File): Promise<ParsedBackupResult> {
       id: idxId >= 0 ? cols[idxId] : undefined,
       houseNumber: idxHouse >= 0 ? cols[idxHouse] : '',
       villageName: idxVillage >= 0 ? cols[idxVillage] : '',
-      name: cols[idxName],
+      name: idxName >= 0 ? cols[idxName] : '',
       address: idxAddress >= 0 ? cols[idxAddress] : '',
       phone: idxPhone >= 0 ? cols[idxPhone] : '',
       note: idxNote >= 0 ? cols[idxNote] : '',

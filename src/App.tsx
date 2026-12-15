@@ -209,16 +209,21 @@ export default function App() {
     });
 
     const handleResumeReconnect = () => {
-      if (document.visibilityState !== 'hidden' && !blePrinter.isConnected()) {
+      if (!blePrinter.isConnected()) {
         void blePrinter.tryAutoReconnect(lastPrinterIdRef.current, {
           deviceName: lastPrinterNameRef.current,
         });
       }
     };
 
+    const handleBeforeUnload = () => {
+      blePrinter.closeConnectionOnExit();
+    };
+
     window.addEventListener('focus', handleResumeReconnect);
     window.addEventListener('pageshow', handleResumeReconnect);
     window.addEventListener('online', handleResumeReconnect);
+    window.addEventListener('beforeunload', handleBeforeUnload);
     document.addEventListener('visibilitychange', handleResumeReconnect);
     document.addEventListener('resume', handleResumeReconnect);
 
@@ -227,6 +232,7 @@ export default function App() {
       window.removeEventListener('focus', handleResumeReconnect);
       window.removeEventListener('pageshow', handleResumeReconnect);
       window.removeEventListener('online', handleResumeReconnect);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
       document.removeEventListener('visibilitychange', handleResumeReconnect);
       document.removeEventListener('resume', handleResumeReconnect);
     };
@@ -351,16 +357,20 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  // Precompute normalized search strings (with houseNumber prioritized) for thousands of customers
+  // Precompute normalized search strings (with houseNumber + digits prioritized) for thousands of customers
   const searchableCustomers = useMemo(() => {
     return customers.map((c) => {
       const parts = extractAddressParts(c);
+      const normHouse = normalizeForSearch(parts.houseNumber);
+      const normAddress = normalizeForSearch(c.address);
       return {
         customer: c,
-        normHouse: normalizeForSearch(parts.houseNumber),
+        normHouse,
+        normHouseDigits: normHouse.replace(/\D/g, ''),
         normVillage: normalizeForSearch(parts.villageName),
         normName: normalizeForSearch(c.name),
-        normAddress: normalizeForSearch(c.address),
+        normAddress,
+        normAddressDigits: normAddress.replace(/\D/g, ''),
         normPhone: normalizePhone(c.phone),
         normNote: normalizeForSearch(c.note),
       };
@@ -373,12 +383,17 @@ export default function App() {
     const q = normalizeForSearch(debouncedSearch);
     if (!q) return [];
     const qPhone = normalizePhone(debouncedSearch);
+    const qDigits = q.replace(/\D/g, '');
+    const isDigitsOnlyQuery = qDigits.length > 0 && qDigits === q;
 
     const housePrefixMatches: Customer[] = [];
     const otherMatches: Customer[] = [];
 
     for (const entry of searchableCustomers) {
-      if (entry.normHouse.startsWith(q)) {
+      if (
+        entry.normHouse.startsWith(q) ||
+        (isDigitsOnlyQuery && entry.normHouseDigits.startsWith(qDigits))
+      ) {
         housePrefixMatches.push(entry.customer);
       } else if (
         entry.normHouse.includes(q) ||
@@ -386,6 +401,9 @@ export default function App() {
         entry.normName.includes(q) ||
         entry.normAddress.includes(q) ||
         entry.normNote.includes(q) ||
+        (isDigitsOnlyQuery &&
+          (entry.normHouseDigits.includes(qDigits) ||
+            entry.normAddressDigits.includes(qDigits))) ||
         (qPhone && entry.normPhone.includes(qPhone))
       ) {
         otherMatches.push(entry.customer);
@@ -520,7 +538,11 @@ export default function App() {
               prev.map((c) => (c.id === updated.id ? updated : c))
             );
           }
-          showToast(th.printFlow.successToast(job.customer.name), 'success');
+          const displayName =
+            job.customer.name.trim() ||
+            extractAddressParts(job.customer).houseNumber ||
+            job.customer.address;
+          showToast(th.printFlow.successToast(displayName), 'success');
         } else {
           showToast(th.printFlow.testSuccessToast, 'success');
         }
@@ -620,7 +642,11 @@ export default function App() {
               throw new Error('Missing print target');
             })();
     const blob = await canvasToPngBlob(canvas);
-    const baseLabel = job.grabOrderCode || job.customer?.name || 'slip';
+    const baseLabel =
+      job.grabOrderCode ||
+      job.customer?.name.trim() ||
+      (job.customer ? extractAddressParts(job.customer).houseNumber : '') ||
+      'slip';
     const safeName = baseLabel.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 32) || 'slip';
     const filePrefix = job.grabOrderCode ? 'grab' : 'address';
     await shareOrDownloadFile(blob, `${filePrefix}-${safeName}.png`, baseLabel);
@@ -895,7 +921,8 @@ export default function App() {
                       <input
                         ref={searchInputRef}
                         type="text"
-                        inputMode="search"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
                         enterKeyHint="search"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}

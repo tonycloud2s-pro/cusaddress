@@ -98,7 +98,7 @@ export const GrabFoodOrderPanel: React.FC<GrabFoodOrderPanelProps> = ({
       </div>
 
       {/* Main Row: GF- [เลข order] [พิมพ์] */}
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 sm:gap-3 w-full">
+      <form onSubmit={handleSubmit} noValidate className="flex items-center gap-2 sm:gap-3 w-full">
         <label
           htmlFor="grabfood-order-input"
           className="text-[36px] min-[400px]:text-[44px] sm:text-[52px] font-extrabold text-stone-900 dark:text-stone-100 shrink-0 select-none leading-none tracking-tight"
@@ -110,8 +110,8 @@ export const GrabFoodOrderPanel: React.FC<GrabFoodOrderPanelProps> = ({
           ref={inputRef}
           id="grabfood-order-input"
           type="text"
-          inputMode="text"
-          autoCapitalize="characters"
+          inputMode="numeric"
+          pattern="[0-9]*"
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="done"

@@ -7,6 +7,7 @@ import {
   Printer,
   Trash2,
 } from 'lucide-react';
+import { extractAddressParts } from '../db/customerDb';
 import { th } from '../i18n/th';
 import type { AppSettings, Customer } from '../types';
 import { formatRelativeTime } from '../utils/time';
@@ -50,7 +51,9 @@ export const CustomerDetailPanel: React.FC<CustomerDetailPanelProps> = ({
           )}
           <div className="min-w-0">
             <h2 className="text-[62px] sm:text-[72px] font-extrabold text-stone-900 dark:text-stone-100 break-words leading-none">
-              {customer.name}
+              {customer.name.trim() ||
+                extractAddressParts(customer).villageName ||
+                extractAddressParts(customer).houseNumber}
             </h2>
             <p className="text-[34px] sm:text-[40px] font-bold text-stone-600 dark:text-stone-300 tabular-nums mt-2 leading-snug">
               {th.customerCard.printedCount(customer.printCount)}

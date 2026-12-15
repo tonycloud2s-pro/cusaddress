@@ -104,6 +104,15 @@ interface DrawCommand {
 }
 
 /**
+ * Prefix house number with "บ้านเลขที่ " unless already prefixed.
+ */
+export function formatHouseNumberForSlip(raw: string): string {
+  const clean = raw.trim();
+  if (!clean) return '';
+  return /^บ้านเลขที่/.test(clean) ? clean : `บ้านเลขที่ ${clean}`;
+}
+
+/**
  * Render a high-contrast black-on-white thermal delivery slip onto an HTMLCanvasElement.
  * Width is 384px (58mm) or 576px (80mm).
  */
@@ -127,8 +136,10 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
     throw new Error('Cannot initialize 2D canvas context');
   }
 
+  // Guaranteed 1-line top blank space (~12mm on 58mm, ~15mm on 80mm)
+  const topBlankMargin = Math.round(96 * widthFactor);
   const commands: DrawCommand[] = [];
-  let totalHeight = 14;
+  let totalHeight = topBlankMargin;
 
   const pushSpacer = (h: number) => {
     commands.push({ height: h, draw: () => {} });
@@ -196,30 +207,31 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
   }
 
   // Extract customer fields in requested print order:
-  // 1.1 บ้านเลขที่ -> 1.2 ชื่อโครงการ -> 1.3 ชื่อลูกค้า -> 1.4 เบอร์โทร (ถ้ามี)
+  // 4.1 ชื่อหมู่บ้าน -> 4.2 บ้านเลขที่ <เลขที่บ้าน> -> ชื่อลูกค้า (ถ้ามี) -> เบอร์โทร (ถ้ามี)
   const parts = extractAddressParts(customer);
   const houseNumber = parts.houseNumber.trim();
   const villageName = parts.villageName.trim();
   const fallbackAddress = !houseNumber && !villageName ? customer.address.trim() : '';
+  const houseLine = formatHouseNumberForSlip(houseNumber || fallbackAddress);
 
-  // 1.1 House Number (Largest text on slip: ~56-70px base, Extra Bold)
-  if (houseNumber || fallbackAddress) {
-    pushTextBlock(houseNumber || fallbackAddress, 56 * scale, 800, 1.2, 'left');
-  }
-
-  // 1.2 Village / Project Name (~46px base, Bold)
+  // 4.1 Village / Project Name (First line, Extra Bold)
   if (villageName) {
-    pushSpacer(6);
-    pushTextBlock(villageName, 46 * scale, 800, 1.24, 'left');
+    pushTextBlock(villageName, 48 * scale, 800, 1.24, 'left');
   }
 
-  // 1.3 Customer Name (~44px base, Bold)
+  // 4.2 House Number prefixed with "บ้านเลขที่ " (Second line, Largest text, Extra Bold)
+  if (houseLine) {
+    if (villageName) pushSpacer(6);
+    pushTextBlock(houseLine, 54 * scale, 800, 1.2, 'left');
+  }
+
+  // 3. Customer Name (optional, ~44px base, Bold)
   if (customer.name.trim()) {
     pushSpacer(10);
     pushTextBlock(customer.name.trim(), 44 * scale, 800, 1.24, 'left');
   }
 
-  // 1.4 Phone Number (if enabled and present: ~38px base)
+  // 4. Phone Number (if enabled and present: ~38px base)
   if (settings.printPhone && customer.phone.trim()) {
     pushSpacer(10);
     pushTextBlock(`โทร: ${customer.phone.trim()}`, 38 * scale, 700, 1.25, 'left');
@@ -283,7 +295,11 @@ export async function renderSlipCanvas(options: PrintSlipOptions): Promise<HTMLC
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  let cursorY = 14;
+  // Tiny 2x2px anchor dot at top prevents printer firmware from stripping leading white raster rows
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(paddingX, 0, 2, 2);
+
+  let cursorY = topBlankMargin;
   for (const cmd of commands) {
     cmd.draw(ctx, cursorY);
     cursorY += cmd.height;
@@ -365,8 +381,8 @@ export async function renderGrabOrderSlipCanvas(
   const orderFont = `800 ${orderFontSize}px ${FONT_STACK}`;
   const orderHeight = Math.round(orderFontSize * 1.15);
 
-  // Guaranteed 1-line top blank space (~12mm on 58mm, ~15mm on 80mm) and 1-line bottom tear clearance
-  const topBlankMargin = Math.round(96 * widthFactor);
+  // Guaranteed 1-line top blank space (~16mm on 58mm, ~20mm on 80mm) and 1-line bottom tear clearance
+  const topBlankMargin = Math.round(128 * widthFactor);
   const gapY = Math.round(10 * widthFactor);
   const bottomBlankMargin = Math.round(100 * widthFactor);
 

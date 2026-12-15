@@ -1,5 +1,6 @@
 import React from 'react';
 import { extractAddressParts } from '../db/customerDb';
+import { formatHouseNumberForSlip } from '../printer/slipRenderer';
 import type { AppSettings, Customer } from '../types';
 
 interface ThermalPrintSheetProps {
@@ -63,6 +64,7 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
   const houseNumber = parts.houseNumber.trim();
   const villageName = parts.villageName.trim();
   const fallbackAddress = !houseNumber && !villageName ? customer.address.trim() : '';
+  const houseLine = formatHouseNumberForSlip(houseNumber || fallbackAddress);
 
   return (
     <div id="thermal-print-fallback" className="hidden bg-white text-black">
@@ -75,6 +77,12 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
           color: '#000000',
         }}
       >
+        {/* 1-line explicit blank space at top so text does not touch upper paper edge */}
+        <div aria-hidden="true" style={{ fontSize: '18pt', lineHeight: 1.5, userSelect: 'none' }}>
+          <div style={{ fontSize: '4pt', lineHeight: 1 }}>.</div>
+          <div>&nbsp;</div>
+        </div>
+
         {settings.shopName.trim() && (
           <div
             style={{
@@ -90,31 +98,31 @@ export const ThermalPrintSheet: React.FC<ThermalPrintSheetProps> = ({
           </div>
         )}
 
-        {(houseNumber || fallbackAddress) && (
+        {villageName && (
           <div
             style={{
-              fontSize: '30pt',
+              fontSize: '26pt',
               fontWeight: 800,
-              lineHeight: 1.2,
+              lineHeight: 1.25,
               whiteSpace: 'pre-line',
               marginBottom: '6px',
             }}
           >
-            {houseNumber || fallbackAddress}
+            {villageName}
           </div>
         )}
 
-        {villageName && (
+        {houseLine && (
           <div
             style={{
-              fontSize: '25pt',
+              fontSize: '28pt',
               fontWeight: 800,
-              lineHeight: 1.25,
+              lineHeight: 1.2,
               whiteSpace: 'pre-line',
               marginBottom: '8px',
             }}
           >
-            {villageName}
+            {houseLine}
           </div>
         )}
 

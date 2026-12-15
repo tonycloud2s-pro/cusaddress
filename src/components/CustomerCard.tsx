@@ -56,10 +56,14 @@ export const CustomerCard: React.FC<CustomerCardProps> = React.memo(
                 </span>
               </>
             )}
-            <span className="text-stone-400 dark:text-stone-500 mx-2">·</span>
-            <span className="font-extrabold text-stone-900 dark:text-stone-100">
-              {customer.name}
-            </span>
+            {customer.name.trim() && (
+              <>
+                <span className="text-stone-400 dark:text-stone-500 mx-2">·</span>
+                <span className="font-extrabold text-stone-900 dark:text-stone-100">
+                  {customer.name}
+                </span>
+              </>
+            )}
           </p>
           <ChevronRight className="w-10 h-10 text-stone-400 dark:text-stone-500 shrink-0" />
         </article>
@@ -85,11 +89,13 @@ export const CustomerCard: React.FC<CustomerCardProps> = React.memo(
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-[62px] sm:text-[72px] font-extrabold text-stone-900 dark:text-stone-100 leading-none break-words">
-              {customer.name}
-            </h3>
+            {customer.name.trim() && (
+              <h3 className="text-[62px] sm:text-[72px] font-extrabold text-stone-900 dark:text-stone-100 leading-none break-words mb-3">
+                {customer.name}
+              </h3>
+            )}
 
-            <p className="mt-3 text-[52px] sm:text-[62px] font-extrabold text-stone-800 dark:text-stone-200 whitespace-pre-line leading-tight break-words">
+            <p className="text-[52px] sm:text-[62px] font-extrabold text-stone-800 dark:text-stone-200 whitespace-pre-line leading-tight break-words">
               {customer.address}
             </p>
 

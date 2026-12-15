@@ -51,7 +51,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [note, setNote] = useState(
     initialCustomer ? initialCustomer.note : DEFAULT_NEW_CUSTOMER_NOTE
   );
-  const [errors, setErrors] = useState<{ houseNumber?: string; name?: string }>({});
+  const [errors, setErrors] = useState<{ houseNumber?: string }>({});
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([]);
   const [pendingPrintAfter, setPendingPrintAfter] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -70,9 +70,8 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   }, [initialCustomer, initialHousePrefill, initialNamePrefill]);
 
   const validate = (): boolean => {
-    const nextErrors: { houseNumber?: string; name?: string } = {};
+    const nextErrors: { houseNumber?: string } = {};
     if (!houseNumber.trim()) nextErrors.houseNumber = th.form.houseNumberRequired;
-    if (!name.trim()) nextErrors.name = th.form.nameRequired;
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -238,18 +237,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             id="cust-name"
             type="text"
             value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
-            }}
+            onChange={(e) => setName(e.target.value)}
             placeholder={th.form.namePlaceholder}
             className="w-full min-h-[104px] px-4 py-5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-[44px] sm:text-[52px] font-bold text-stone-900 dark:text-stone-100 placeholder:text-[32px] sm:placeholder:text-[38px] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
-          {errors.name && (
-            <p className="mt-2 text-[36px] font-extrabold text-red-600 dark:text-red-400">
-              {errors.name}
-            </p>
-          )}
         </div>
 
         {/* 3.4 เบอร์โทร */}
@@ -310,9 +301,11 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                     <p className="text-[30px] sm:text-[34px] font-extrabold text-amber-700 dark:text-amber-300 leading-snug">
                       {reasons.join(' · ')}
                     </p>
-                    <p className="text-[40px] sm:text-[46px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight break-words">
-                      {existing.name}
-                    </p>
+                    {existing.name.trim() && (
+                      <p className="text-[40px] sm:text-[46px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight break-words">
+                        {existing.name}
+                      </p>
+                    )}
                     <p className="text-[34px] sm:text-[38px] font-bold text-stone-700 dark:text-stone-200 leading-snug break-words">
                       {[parts.houseNumber, parts.villageName].filter(Boolean).join(' · ')}
                     </p>
@@ -418,9 +411,11 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                     <p className="text-[30px] sm:text-[34px] font-extrabold text-amber-700 dark:text-amber-300 leading-snug">
                       {reasons.join(' · ')}
                     </p>
-                    <p className="text-[42px] sm:text-[48px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight break-words">
-                      {existing.name}
-                    </p>
+                    {existing.name.trim() && (
+                      <p className="text-[42px] sm:text-[48px] font-extrabold text-stone-900 dark:text-stone-100 leading-tight break-words">
+                        {existing.name}
+                      </p>
+                    )}
                     <p className="text-[36px] sm:text-[40px] font-bold text-stone-800 dark:text-stone-200 leading-snug break-words">
                       {[parts.houseNumber, parts.villageName].filter(Boolean).join(' · ')}
                     </p>

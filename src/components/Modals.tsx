@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { extractAddressParts } from '../db/customerDb';
 import { th } from '../i18n/th';
 import type { AppSettings, Customer, RestoreAnalysis, RestoreMode } from '../types';
 import { SlipPreview } from './SlipPreview';
@@ -45,7 +46,7 @@ export const OrderNoteModal: React.FC<OrderNoteModalProps> = ({
               {th.orderNoteModal.title}
             </h3>
             <p className="text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 mt-1.5 leading-snug">
-              {customer.name} · {th.orderNoteModal.subtitle}
+              {customer.name.trim() || extractAddressParts(customer).houseNumber} · {th.orderNoteModal.subtitle}
             </p>
           </div>
           <button
@@ -127,7 +128,9 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
               {th.deleteModal.title}
             </h3>
             <p className="mt-2 text-[36px] sm:text-[42px] text-stone-600 dark:text-stone-300 leading-snug">
-              {th.deleteModal.message(customer.name)}
+              {th.deleteModal.message(
+                customer.name.trim() || extractAddressParts(customer).houseNumber || customer.address
+              )}
             </p>
           </div>
         </div>
