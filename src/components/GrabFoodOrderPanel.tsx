@@ -5,7 +5,6 @@ import { th } from '../i18n/th';
 interface GrabFoodOrderPanelProps {
   orderInput: string;
   isActiveTarget: boolean;
-  useSystemKeyboard?: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
   isPrinting: boolean;
   lastPrintedCode: string | null;
@@ -18,7 +17,6 @@ interface GrabFoodOrderPanelProps {
 export const GrabFoodOrderPanel: React.FC<GrabFoodOrderPanelProps> = ({
   orderInput,
   isActiveTarget,
-  useSystemKeyboard = false,
   inputRef,
   isPrinting,
   lastPrintedCode,
@@ -129,11 +127,9 @@ export const GrabFoodOrderPanel: React.FC<GrabFoodOrderPanelProps> = ({
           ref={inputRef}
           id="grabfood-order-input"
           type="text"
-          inputMode={useSystemKeyboard ? 'numeric' : 'none'}
-          pattern="[0-9]*"
+          inputMode="none"
           autoCorrect="off"
           spellCheck={false}
-          enterKeyHint="done"
           value={orderInput}
           onChange={(e) => {
             const cleaned = e.target.value.replace(/^gf-/i, '');

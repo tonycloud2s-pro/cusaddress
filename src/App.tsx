@@ -1321,7 +1321,6 @@ export default function App() {
                   <GrabFoodOrderPanel
                     orderInput={grabOrderInput}
                     isActiveTarget={activeNumericTarget === 'grab'}
-                    useSystemKeyboard={false}
                     inputRef={grabInputRef}
                     isPrinting={printerStatus.state === 'printing'}
                     lastPrintedCode={lastPrintedGrabCode}
