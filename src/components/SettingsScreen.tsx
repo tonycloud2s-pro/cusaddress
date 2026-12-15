@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { th } from '../i18n/th';
 import type { PrinterStatusSnapshot } from '../printer/blePrinter';
-import type { AppSettings, Customer } from '../types';
+import type { AppSettings, BleChunkMode, Customer } from '../types';
 import { formatThaiDateTime } from '../utils/time';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SlipPreview } from './SlipPreview';
@@ -36,6 +36,20 @@ const FONT_SCALE_PRESETS = [
   { label: th.settings.fontNormal, value: 1.0 },
   { label: th.settings.fontLarge, value: 1.18 },
   { label: th.settings.fontExtraLarge, value: 1.32 },
+];
+
+const BLE_CHUNK_OPTIONS: Array<{ value: BleChunkMode; label: string }> = [
+  { value: 'auto', label: th.settings.bleChunkAuto },
+  { value: 20, label: '20 B' },
+  { value: 64, label: '64 B' },
+  { value: 128, label: '128 B' },
+  { value: 240, label: '240 B' },
+];
+
+const BLE_DELAY_OPTIONS = [
+  { value: 10, label: th.settings.bleDelayFast },
+  { value: 18, label: th.settings.bleDelayNormal },
+  { value: 30, label: th.settings.bleDelaySafe },
 ];
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -153,6 +167,93 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <p className="text-[32px] sm:text-[36px] text-stone-600 dark:text-stone-300 leading-snug font-medium">
           {th.settings.bleNote}
         </p>
+
+        {/* Adaptive BLE Chunking & Printer Auto-Wake */}
+        <div className="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="text-[38px] sm:text-[44px] font-extrabold text-stone-900 dark:text-stone-100 leading-snug">
+              {th.settings.bleTuningTitle}
+            </h4>
+            <span className="text-[32px] sm:text-[36px] font-extrabold text-orange-700 dark:text-orange-400 tabular-nums leading-snug">
+              {th.settings.bleChunkActive(printerStatus.activeChunkSize)}
+            </span>
+          </div>
+
+          {/* Chunk Size */}
+          <div className="space-y-2.5">
+            <span className="block text-[34px] sm:text-[38px] font-extrabold text-stone-800 dark:text-stone-200 leading-snug">
+              {th.settings.bleChunkLabel}
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+              {BLE_CHUNK_OPTIONS.map((opt) => {
+                const active = settings.bleChunkSize === opt.value;
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    onClick={() => onUpdateSettings({ bleChunkSize: opt.value })}
+                    className={`min-h-[88px] px-3 py-3 rounded-xl font-extrabold text-[32px] sm:text-[36px] border transition-all text-center leading-snug cursor-pointer ${
+                      opt.value === 'auto' ? 'col-span-2 sm:col-span-2' : 'col-span-1 sm:col-span-1'
+                    } ${
+                      active
+                        ? 'bg-orange-600 text-white border-orange-700 shadow-sm'
+                        : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[30px] sm:text-[34px] text-stone-600 dark:text-stone-300 leading-snug font-medium">
+              {th.settings.bleChunkHint}
+            </p>
+          </div>
+
+          {/* Packet Delay */}
+          <div className="space-y-2.5">
+            <span className="block text-[34px] sm:text-[38px] font-extrabold text-stone-800 dark:text-stone-200 leading-snug">
+              {th.settings.bleDelayLabel}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {BLE_DELAY_OPTIONS.map((opt) => {
+                const active = settings.bleChunkDelayMs === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onUpdateSettings({ bleChunkDelayMs: opt.value })}
+                    className={`min-h-[88px] px-3 py-3 rounded-xl font-extrabold text-[32px] sm:text-[36px] border transition-all text-center leading-snug cursor-pointer tabular-nums ${
+                      active
+                        ? 'bg-orange-600 text-white border-orange-700 shadow-sm'
+                        : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Auto-wake & reconnect between bills */}
+          <label className="flex items-center justify-between gap-4 min-h-[96px] px-4 py-4 rounded-2xl bg-stone-50 dark:bg-stone-950/60 border border-stone-200/70 dark:border-stone-800 cursor-pointer">
+            <div className="min-w-0 space-y-1">
+              <span className="block text-[34px] sm:text-[38px] font-extrabold text-stone-800 dark:text-stone-200 leading-snug">
+                {th.settings.bleKeepAwakeLabel}
+              </span>
+              <span className="block text-[28px] sm:text-[32px] text-stone-600 dark:text-stone-300 leading-snug font-medium">
+                {th.settings.bleKeepAwakeHint}
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.bleKeepAwake}
+              onChange={(e) => onUpdateSettings({ bleKeepAwake: e.target.checked })}
+              className="w-11 h-11 accent-orange-600 rounded cursor-pointer shrink-0"
+            />
+          </label>
+        </div>
       </section>
 
       {/* 2. Slip Layout + Live Preview */}

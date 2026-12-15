@@ -1,4 +1,4 @@
-import type { PrinterConnectionState } from '../types';
+import type { BleChunkMode, PrinterConnectionState } from '../types';
 
 export const THERMAL_PRINTER_OPTIONAL_SERVICES = [
   '0000ff00-0000-1000-8000-00805f9b34fb',
@@ -32,16 +32,49 @@ export interface PrinterStatusSnapshot {
   state: PrinterConnectionState;
   deviceId: string | null;
   deviceName: string | null;
+  activeChunkSize: number;
+  activeDelayMs: number;
+}
+
+export interface BleTransferConfig {
+  chunkSizeMode?: BleChunkMode;
+  chunkDelayMs?: number;
+  keepAwake?: boolean;
 }
 
 type StatusListener = (snapshot: PrinterStatusSnapshot) => void;
 
-const CHUNK_SIZE = 128;
-const CHUNK_DELAY_MS = 18;
+const ADAPTIVE_CHUNK_LADDER = [240, 128, 64, 20] as const;
+const DEFAULT_CHUNK_SIZE = 128;
+const DEFAULT_CHUNK_DELAY_MS = 18;
+const KEEP_AWAKE_IDLE_MS = 45_000;
+const PRE_PRINT_WAKE_IDLE_MS = 20_000;
+const WATCHDOG_INTERVAL_MS = 8_000;
 const RECONNECT_BACKOFF_MS = [800, 1800, 3500, 6000, 10000];
+const ESC_INIT_PULSE = new Uint8Array([0x1b, 0x40]);
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function readAdaptiveChunkPreference(deviceId: string | null): number | null {
+  if (!deviceId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`dap_ble_chunk_${deviceId}`);
+    const num = raw ? Number(raw) : NaN;
+    return [20, 64, 128, 240].includes(num) ? num : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAdaptiveChunkPreference(deviceId: string | null, chunkSize: number): void {
+  if (!deviceId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`dap_ble_chunk_${deviceId}`, String(chunkSize));
+  } catch {
+    // ignore storage failures
+  }
 }
 
 class BleThermalPrinterManager {
@@ -58,6 +91,13 @@ class BleThermalPrinterManager {
   private reconnectAttempts = 0;
   private watchedDevices = new WeakSet<BluetoothDevice>();
 
+  // Adaptive transfer & sleep recovery state
+  private chunkSizeMode: BleChunkMode = 'auto';
+  private configuredDelayMs = DEFAULT_CHUNK_DELAY_MS;
+  private adaptiveChunkSize = DEFAULT_CHUNK_SIZE;
+  private keepAwakeEnabled = true;
+  private lastActivityAt = 0;
+
   constructor() {
     if (!this.isBluetoothSupported()) {
       this.state = 'unsupported';
@@ -69,15 +109,67 @@ class BleThermalPrinterManager {
   }
 
   setRememberedDevice(deviceId: string | null, deviceName?: string | null): void {
-    if (deviceId) this.lastKnownDeviceId = deviceId;
+    if (deviceId) {
+      this.lastKnownDeviceId = deviceId;
+      const savedAdaptive = readAdaptiveChunkPreference(deviceId);
+      if (savedAdaptive) {
+        this.adaptiveChunkSize = savedAdaptive;
+      }
+    }
     if (deviceName) this.lastKnownDeviceName = deviceName;
   }
 
+  configureTransfer(config: BleTransferConfig): void {
+    let changed = false;
+
+    if (config.chunkSizeMode !== undefined && config.chunkSizeMode !== this.chunkSizeMode) {
+      this.chunkSizeMode = config.chunkSizeMode;
+      if (config.chunkSizeMode === 'auto') {
+        this.adaptiveChunkSize =
+          readAdaptiveChunkPreference(this.lastKnownDeviceId) ?? DEFAULT_CHUNK_SIZE;
+      }
+      changed = true;
+    }
+
+    if (
+      config.chunkDelayMs !== undefined &&
+      Number.isFinite(config.chunkDelayMs) &&
+      config.chunkDelayMs !== this.configuredDelayMs
+    ) {
+      this.configuredDelayMs = Math.max(8, Math.min(80, Math.round(config.chunkDelayMs)));
+      changed = true;
+    }
+
+    if (config.keepAwake !== undefined) {
+      this.keepAwakeEnabled = config.keepAwake;
+    }
+
+    if (changed) {
+      this.emit();
+    }
+  }
+
+  private getEffectiveChunkSize(): number {
+    return this.chunkSizeMode === 'auto' ? this.adaptiveChunkSize : this.chunkSizeMode;
+  }
+
+  private getEffectiveDelayMs(chunkSize = this.getEffectiveChunkSize()): number {
+    if (this.chunkSizeMode !== 'auto') {
+      return this.configuredDelayMs;
+    }
+    if (chunkSize <= 20) return Math.max(this.configuredDelayMs, 28);
+    if (chunkSize <= 64) return Math.max(this.configuredDelayMs, 22);
+    return this.configuredDelayMs;
+  }
+
   getSnapshot(): PrinterStatusSnapshot {
+    const activeChunkSize = this.getEffectiveChunkSize();
     return {
       state: this.state,
       deviceId: this.device?.id ?? this.lastKnownDeviceId,
       deviceName: this.device?.name ?? this.lastKnownDeviceName,
+      activeChunkSize,
+      activeDelayMs: this.getEffectiveDelayMs(activeChunkSize),
     };
   }
 
@@ -113,20 +205,73 @@ class BleThermalPrinterManager {
     }
   }
 
+  private async writePacket(
+    ch: BluetoothRemoteGATTCharacteristic,
+    packet: Uint8Array
+  ): Promise<void> {
+    const bufferSource: Uint8Array<ArrayBuffer> =
+      packet.buffer instanceof ArrayBuffer
+        ? new Uint8Array(packet.buffer, packet.byteOffset, packet.byteLength)
+        : new Uint8Array(packet);
+
+    if (ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function') {
+      await ch.writeValueWithoutResponse(bufferSource);
+    } else if (typeof ch.writeValueWithResponse === 'function') {
+      await ch.writeValueWithResponse(bufferSource);
+    } else {
+      await ch.writeValue(bufferSource);
+    }
+  }
+
   private startKeepAliveWatchdog() {
     if (typeof window === 'undefined' || this.keepAliveTimer !== null) return;
 
-    // Lightweight watchdog: detect silent GATT drops and reconnect automatically.
+    // Watchdog: keeps paired printer awake between bills and silently recovers if it slept.
     this.keepAliveTimer = window.setInterval(() => {
       if (this.manualDisconnect || !this.isBluetoothSupported()) return;
-      if (this.state === 'printing' || this.state === 'connecting') return;
+      if (this.state === 'printing' || this.state === 'connecting' || this.state === 'reconnecting') {
+        return;
+      }
 
       if (!this.isConnected()) {
         void this.tryAutoReconnect(this.lastKnownDeviceId, {
           deviceName: this.lastKnownDeviceName,
         });
+        return;
       }
-    }, 8000);
+
+      if (
+        this.keepAwakeEnabled &&
+        this.writeCharacteristic &&
+        Date.now() - this.lastActivityAt >= KEEP_AWAKE_IDLE_MS
+      ) {
+        const ch = this.writeCharacteristic;
+        this.writePacket(ch, ESC_INIT_PULSE)
+          .then(() => {
+            this.lastActivityAt = Date.now();
+          })
+          .catch(() => {
+            // Printer entered sleep / dropped GATT silently: reset & reconnect immediately
+            this.resetDeadGattHandle();
+            void this.tryAutoReconnect(this.lastKnownDeviceId, {
+              force: true,
+              deviceName: this.lastKnownDeviceName,
+            });
+          });
+      }
+    }, WATCHDOG_INTERVAL_MS);
+  }
+
+  private resetDeadGattHandle() {
+    this.writeCharacteristic = null;
+    try {
+      if (this.device?.gatt?.connected) {
+        this.device.gatt.disconnect();
+      }
+    } catch {
+      // ignore stale gatt cleanup failure
+    }
+    this.setState(this.isBluetoothSupported() ? 'disconnected' : 'unsupported');
   }
 
   private scheduleAutoReconnect(delayMs?: number) {
@@ -232,8 +377,15 @@ class BleThermalPrinterManager {
     if (device.name) {
       this.lastKnownDeviceName = device.name;
     }
+
+    const savedAdaptive = readAdaptiveChunkPreference(device.id);
+    if (savedAdaptive && this.chunkSizeMode === 'auto') {
+      this.adaptiveChunkSize = savedAdaptive;
+    }
+
     this.manualDisconnect = false;
     this.reconnectAttempts = 0;
+    this.lastActivityAt = Date.now();
     this.clearReconnectTimer();
     this.armAdvertisementWatcher(device);
     this.startKeepAliveWatchdog();
@@ -295,7 +447,7 @@ class BleThermalPrinterManager {
   }
 
   /**
-   * Attempt silent auto-reconnect immediately on app open, tab focus, or after GATT drop.
+   * Attempt silent auto-reconnect immediately on app open, tab focus, or after sleep/GATT drop.
    * Matches by remembered device ID, remembered device name, or any permitted printer handle.
    */
   async tryAutoReconnect(
@@ -303,9 +455,8 @@ class BleThermalPrinterManager {
     options: { force?: boolean; deviceName?: string | null } = {}
   ): Promise<{ id: string; name: string } | null> {
     if (lastDeviceId) {
-      this.lastKnownDeviceId = lastDeviceId;
-    }
-    if (options.deviceName) {
+      this.setRememberedDevice(lastDeviceId, options.deviceName);
+    } else if (options.deviceName) {
       this.lastKnownDeviceName = options.deviceName;
     }
 
@@ -333,7 +484,7 @@ class BleThermalPrinterManager {
         // 1. Try in-memory cached BluetoothDevice instance first
         if (this.device) {
           this.setState('reconnecting');
-          const direct = await this.connectWithTimeout(this.device, 7000);
+          const direct = await this.connectWithTimeout(this.device, 8000);
           if (direct) return direct;
         }
 
@@ -380,7 +531,7 @@ class BleThermalPrinterManager {
 
         this.setState('reconnecting');
         for (const candidate of candidates) {
-          const result = await this.connectWithTimeout(candidate, 7000);
+          const result = await this.connectWithTimeout(candidate, 8000);
           if (result) {
             return result;
           }
@@ -411,8 +562,8 @@ class BleThermalPrinterManager {
    * Called when user switches back to the app: reset backoff and reconnect immediately if dropped.
    */
   onAppForegrounded(lastDeviceId?: string | null, lastDeviceName?: string | null): void {
-    if (lastDeviceId) this.lastKnownDeviceId = lastDeviceId;
-    if (lastDeviceName) this.lastKnownDeviceName = lastDeviceName;
+    if (lastDeviceId) this.setRememberedDevice(lastDeviceId, lastDeviceName);
+    else if (lastDeviceName) this.lastKnownDeviceName = lastDeviceName;
     if (this.manualDisconnect || this.isConnected()) return;
     this.reconnectAttempts = 0;
     this.clearReconnectTimer();
@@ -422,26 +573,59 @@ class BleThermalPrinterManager {
   }
 
   /**
-   * Ensure connection right before printing (retries silently in foreground if Android paused GATT).
+   * Verify a connected handle is truly awake (not zombie-slept between bills),
+   * and wake/reconnect paired devices automatically if needed.
    */
   async ensureConnected(
     lastDeviceId?: string | null,
     lastDeviceName?: string | null
   ): Promise<boolean> {
-    if (this.isConnected()) return true;
-    this.reconnectAttempts = 0;
-    let res = await this.tryAutoReconnect(lastDeviceId, {
-      force: true,
-      deviceName: lastDeviceName,
-    });
-    if (!res || !this.isConnected()) {
-      await sleep(300);
-      res = await this.tryAutoReconnect(lastDeviceId, {
-        force: true,
-        deviceName: lastDeviceName,
-      });
+    if (lastDeviceId) {
+      this.setRememberedDevice(lastDeviceId, lastDeviceName);
     }
-    return Boolean(res && this.isConnected());
+
+    // If connection looks open but has been idle, send a non-printing wake probe first
+    if (
+      this.isConnected() &&
+      this.writeCharacteristic &&
+      Date.now() - this.lastActivityAt >= PRE_PRINT_WAKE_IDLE_MS
+    ) {
+      try {
+        await this.writePacket(this.writeCharacteristic, ESC_INIT_PULSE);
+        this.lastActivityAt = Date.now();
+        await sleep(75);
+        return true;
+      } catch {
+        // Stale/sleeping GATT link detected — reset handle and wake-reconnect below
+        this.resetDeadGattHandle();
+      }
+    }
+
+    if (this.isConnected()) return true;
+
+    this.reconnectAttempts = 0;
+    const retryDelays = [0, 350, 700];
+    for (const delay of retryDelays) {
+      if (delay > 0) await sleep(delay);
+      const res = await this.tryAutoReconnect(this.lastKnownDeviceId ?? lastDeviceId, {
+        force: true,
+        deviceName: this.lastKnownDeviceName ?? lastDeviceName,
+      });
+      if (res && this.isConnected()) {
+        // Brief settle & wake pulse after waking from sleep
+        if (this.writeCharacteristic) {
+          try {
+            await this.writePacket(this.writeCharacteristic, ESC_INIT_PULSE);
+            this.lastActivityAt = Date.now();
+            await sleep(80);
+          } catch {
+            // Continue to print write path if wake init unsupported
+          }
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   disconnect(): void {
@@ -479,37 +663,103 @@ class BleThermalPrinterManager {
     return Boolean(this.device?.gatt?.connected && this.writeCharacteristic);
   }
 
+  private stepDownAdaptiveChunk(currentChunkSize: number): number | null {
+    if (this.chunkSizeMode !== 'auto') return null;
+    const nextSmaller = ADAPTIVE_CHUNK_LADDER.find((size) => size < currentChunkSize) ?? null;
+    if (nextSmaller) {
+      this.adaptiveChunkSize = nextSmaller;
+      writeAdaptiveChunkPreference(this.lastKnownDeviceId, nextSmaller);
+      this.emit();
+    }
+    return nextSmaller;
+  }
+
   /**
-   * Send ESC/POS payload in small BLE chunks with delay between writes to prevent GATT overflow.
+   * Send ESC/POS payload using adaptive or configured BLE chunk sizes,
+   * automatically waking/reconnecting if the printer slept and stepping down chunk size on overflow.
    */
   async sendBytes(payload: Uint8Array): Promise<void> {
     if (!this.isBluetoothSupported()) {
       throw new PrinterError('UNSUPPORTED', 'Web Bluetooth not supported');
     }
-    if (!this.device?.gatt?.connected || !this.writeCharacteristic) {
+
+    const ready = await this.ensureConnected(this.lastKnownDeviceId, this.lastKnownDeviceName);
+    if (!ready || !this.device?.gatt?.connected || !this.writeCharacteristic) {
       this.setState('disconnected');
       throw new PrinterError('NOT_CONNECTED', 'Printer is not connected');
     }
 
-    const ch = this.writeCharacteristic;
     this.setState('printing');
 
+    let offset = 0;
+    let chunkSize = this.getEffectiveChunkSize();
+    let reconnectAttemptsLeft = 1;
+
     try {
-      for (let offset = 0; offset < payload.length; offset += CHUNK_SIZE) {
-        const chunk = payload.slice(offset, Math.min(offset + CHUNK_SIZE, payload.length));
-        if (ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function') {
-          await ch.writeValueWithoutResponse(chunk);
-        } else if (typeof ch.writeValueWithResponse === 'function') {
-          await ch.writeValueWithResponse(chunk);
-        } else {
-          await ch.writeValue(chunk);
+      while (offset < payload.length) {
+        const ch = this.writeCharacteristic;
+        if (!ch || !this.device?.gatt?.connected) {
+          throw new PrinterError('NOT_CONNECTED', 'GATT connection lost during print');
         }
-        await sleep(CHUNK_DELAY_MS);
+
+        const chunk = payload.slice(offset, Math.min(offset + chunkSize, payload.length));
+        const delayMs = this.getEffectiveDelayMs(chunkSize);
+
+        try {
+          await this.writePacket(ch, chunk);
+          offset += chunk.length;
+          this.lastActivityAt = Date.now();
+          if (offset < payload.length) {
+            await sleep(delayMs);
+          }
+        } catch (err) {
+          const stillConnected = Boolean(this.device?.gatt?.connected);
+
+          // 1. If still connected and auto mode allows a smaller packet, step down & resume at exact offset
+          if (stillConnected) {
+            const smaller = this.stepDownAdaptiveChunk(chunkSize);
+            if (smaller) {
+              chunkSize = smaller;
+              await sleep(65);
+              continue;
+            }
+          }
+
+          // 2. If printer slept / disconnected on wake or mid-stream, wake-reconnect and retry cleanly
+          if (reconnectAttemptsLeft > 0) {
+            reconnectAttemptsLeft -= 1;
+            this.resetDeadGattHandle();
+            const reconnected = await this.ensureConnected(
+              this.lastKnownDeviceId,
+              this.lastKnownDeviceName
+            );
+            if (reconnected) {
+              this.setState('printing');
+              const smaller = this.stepDownAdaptiveChunk(chunkSize);
+              if (smaller) {
+                chunkSize = smaller;
+              }
+              // If only header or nothing printed yet, restart cleanly from 0; otherwise resume
+              if (offset <= 64) {
+                offset = 0;
+              }
+              continue;
+            }
+          }
+
+          const message = err instanceof Error ? err.message : 'BLE write failed';
+          throw new PrinterError('WRITE_FAILED', message);
+        }
       }
+
+      this.lastActivityAt = Date.now();
       this.setState('connected');
     } catch (err) {
       const stillConnected = Boolean(this.device?.gatt?.connected);
       this.setState(stillConnected ? 'connected' : 'disconnected');
+      if (err instanceof PrinterError) {
+        throw err;
+      }
       const message = err instanceof Error ? err.message : 'BLE write failed';
       throw new PrinterError('WRITE_FAILED', message);
     }

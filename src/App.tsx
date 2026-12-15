@@ -200,6 +200,15 @@ export default function App() {
     }
   }, [settings.lastPrinterId, settings.lastPrinterName]);
 
+  // Sync adaptive BLE transfer & auto-wake configuration with printer manager
+  useEffect(() => {
+    blePrinter.configureTransfer({
+      chunkSizeMode: settings.bleChunkSize,
+      chunkDelayMs: settings.bleChunkDelayMs,
+      keepAwake: settings.bleKeepAwake,
+    });
+  }, [settings.bleChunkSize, settings.bleChunkDelayMs, settings.bleKeepAwake]);
+
   // Subscribe to BLE printer status + trigger immediate & lifecycle auto-reconnect
   useEffect(() => {
     const unsub = blePrinter.subscribe(setPrinterStatus);
@@ -246,6 +255,11 @@ export default function App() {
         ]);
 
         if (!mounted) return;
+        blePrinter.configureTransfer({
+          chunkSizeMode: loadedSettings.bleChunkSize,
+          chunkDelayMs: loadedSettings.bleChunkDelayMs,
+          keepAwake: loadedSettings.bleKeepAwake,
+        });
         setCustomers(loadedCustomers);
         setSettings(loadedSettings);
         setStoragePersisted(persisted || (await isStoragePersisted()));
@@ -483,22 +497,20 @@ export default function App() {
         return;
       }
 
-      if (!blePrinter.isConnected()) {
-        const silentConnected = await blePrinter.ensureConnected(
-          settings.lastPrinterId ?? lastPrinterIdRef.current,
-          settings.lastPrinterName ?? lastPrinterNameRef.current
-        );
-        if (!silentConnected) {
-          if (settings.lastPrinterId || lastPrinterIdRef.current) {
-            const manualConnected = await handleConnectPrinter();
-            if (!manualConnected) {
-              setFallbackState({ job, reasonType: 'not_connected' });
-              return;
-            }
-          } else {
+      const ready = await blePrinter.ensureConnected(
+        settings.lastPrinterId ?? lastPrinterIdRef.current,
+        settings.lastPrinterName ?? lastPrinterNameRef.current
+      );
+      if (!ready) {
+        if (settings.lastPrinterId || lastPrinterIdRef.current) {
+          const manualConnected = await handleConnectPrinter();
+          if (!manualConnected) {
             setFallbackState({ job, reasonType: 'not_connected' });
             return;
           }
+        } else {
+          setFallbackState({ job, reasonType: 'not_connected' });
+          return;
         }
       }
 

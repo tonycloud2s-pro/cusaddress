@@ -24,6 +24,8 @@ export type CustomerInput = {
   note: string;
 };
 
+export type BleChunkMode = 'auto' | 20 | 64 | 128 | 240;
+
 export interface AppSettings {
   shopName: string;
   paperWidth: PaperWidth;
@@ -35,6 +37,9 @@ export interface AppSettings {
   lastPrinterId: string | null;
   lastPrinterName: string | null;
   lastBackupAt: number | null;
+  bleChunkSize: BleChunkMode;
+  bleChunkDelayMs: number;
+  bleKeepAwake: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -48,6 +53,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastPrinterId: null,
   lastPrinterName: null,
   lastBackupAt: null,
+  bleChunkSize: 'auto',
+  bleChunkDelayMs: 18,
+  bleKeepAwake: true,
 };
 
 export type PrinterConnectionState =
