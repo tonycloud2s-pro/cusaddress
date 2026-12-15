@@ -127,6 +127,7 @@ export const GrabFoodOrderPanel: React.FC<GrabFoodOrderPanelProps> = ({
           ref={inputRef}
           id="grabfood-order-input"
           type="text"
+          readOnly
           inputMode="none"
           autoCorrect="off"
           spellCheck={false}
@@ -135,11 +136,32 @@ export const GrabFoodOrderPanel: React.FC<GrabFoodOrderPanelProps> = ({
             const cleaned = e.target.value.replace(/^gf-/i, '');
             onOrderInputChange(cleaned);
           }}
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (/^[0-9-]$/.test(e.key)) {
+              e.preventDefault();
+              onOrderInputChange(`${orderInput}${e.key}`);
+            } else if (e.key === 'Backspace') {
+              e.preventDefault();
+              onOrderInputChange(orderInput.slice(0, -1));
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              onOrderInputChange('');
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (!normalizedNumber) {
+                onPrintOrder('');
+              } else {
+                onPrintOrder(formattedCode);
+              }
+            }
+          }}
+          onClick={() => onSelectTarget()}
           onFocus={handleFocus}
           onBlur={handleBlur}
           placeholder={th.grabFood.placeholder}
           aria-label={th.grabFood.placeholder}
-          className="flex-1 min-w-0 min-h-[64px] sm:min-h-[82px] px-3 sm:px-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border-2 border-emerald-300 dark:border-emerald-700 text-[32px] min-[400px]:text-[38px] sm:text-[46px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[22px] min-[400px]:placeholder:text-[26px] sm:placeholder:text-[32px] placeholder:font-bold placeholder:text-stone-400 tabular-nums focus:outline-none focus:ring-4 focus:ring-emerald-500/30 focus:border-emerald-600 leading-none"
+          className="flex-1 min-w-0 min-h-[64px] sm:min-h-[82px] px-3 sm:px-4 rounded-2xl bg-stone-50 dark:bg-stone-950 border-2 border-emerald-300 dark:border-emerald-700 text-[32px] min-[400px]:text-[38px] sm:text-[46px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[22px] min-[400px]:placeholder:text-[26px] sm:placeholder:text-[32px] placeholder:font-bold placeholder:text-stone-400 tabular-nums caret-transparent cursor-pointer focus:outline-none focus:ring-4 focus:ring-emerald-500/30 focus:border-emerald-600 leading-none"
         />
 
         <button

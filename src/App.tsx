@@ -594,6 +594,7 @@ export default function App() {
     setActiveNumericTarget(target);
     if (target === 'grab') {
       setSearchSystemKeyboard(false);
+      searchInputRef.current?.blur();
       grabInputRef.current?.focus();
     } else {
       searchInputRef.current?.focus();
@@ -1024,15 +1025,33 @@ export default function App() {
                         <input
                           ref={searchInputRef}
                           type="text"
+                          readOnly={!searchSystemKeyboard}
                           inputMode={searchSystemKeyboard ? 'text' : 'none'}
-                          enterKeyHint="search"
+                          enterKeyHint={searchSystemKeyboard ? 'search' : undefined}
                           value={searchInput}
                           onChange={(e) => setSearchInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (searchSystemKeyboard || e.ctrlKey || e.metaKey || e.altKey) return;
+                            if (/^[0-9/-]$/.test(e.key)) {
+                              e.preventDefault();
+                              setSearchInput((prev) => `${prev}${e.key}`);
+                            } else if (e.key === 'Backspace') {
+                              e.preventDefault();
+                              setSearchInput((prev) => prev.slice(0, -1));
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              setSearchInput('');
+                              setDebouncedSearch('');
+                              setVisibleLimit(PAGE_SIZE);
+                            }
+                          }}
                           onFocus={() => setActiveNumericTarget('search')}
                           onBlur={() => setSearchSystemKeyboard(false)}
                           placeholder={th.search.placeholder}
                           aria-label={th.search.placeholder}
-                          className="w-full min-h-[66px] sm:min-h-[82px] pl-12 sm:pl-15 pr-3 py-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[34px] min-[400px]:text-[40px] sm:text-[48px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[22px] min-[400px]:placeholder:text-[25px] sm:placeholder:text-[30px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500 leading-none"
+                          className={`w-full min-h-[66px] sm:min-h-[82px] pl-12 sm:pl-15 pr-3 py-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border-2 border-orange-300 dark:border-stone-700 text-[34px] min-[400px]:text-[40px] sm:text-[48px] font-extrabold text-stone-900 dark:text-stone-100 placeholder:text-[22px] min-[400px]:placeholder:text-[25px] sm:placeholder:text-[30px] placeholder:font-bold placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-orange-500/30 focus:border-orange-500 leading-none ${
+                            searchSystemKeyboard ? '' : 'caret-transparent cursor-pointer'
+                          }`}
                         />
                       </div>
                       <button
